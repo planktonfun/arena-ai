@@ -8,7 +8,7 @@ import { audio } from './core/audio.js';
 import { ROOMS, CameraDirector, resolveSpawn } from './world/cameraZones.js';
 import { buildZone } from './world/zoneBuilder.js';
 import { spriteGlow } from './world/textures.js';
-import { PuffPool, FlashPool, BloodSystem } from './world/effects.js';
+import { PuffPool, FlashPool, BloodSystem, ShellSystem } from './world/effects.js';
 import { PlayerController } from './entities/playerController.js';
 import { Enemy } from './entities/enemyAI.js';
 import { Input as InputClass } from './core/input.js';
@@ -70,6 +70,7 @@ export class Game {
     this.fx = {
       smoke: new PuffPool(this.scene, 46),
       flashPool: new FlashPool(this.scene, 16),
+      shells: new ShellSystem(this),
     };
     this.fx.sparks = (x, y, z, o) => this.fx.flashPool.flash(x, y, z, o);
     this.blood = new BloodSystem(this);
@@ -373,6 +374,7 @@ export class Game {
 
   disposeRoom() {
     if (this.zoneGroup) this.blood?.leaveRoom(this.state.roomId);
+    this.fx.shells.clear();
     for (const pr of this.projectiles || []) { if (pr.alive) { this.scene.remove(pr.mesh); disposeObject(pr.mesh); } }
     this.projectiles = [];
     for (const e of this.enemies) e.dispose();
@@ -435,7 +437,7 @@ export class Game {
 
     if (entry.downed) {
       // it was on the floor when you left the room — it still is
-      e.enterDowned(entry.riseTimer ?? 3, { alive: entry.alive });
+      e.enterDowned(entry.riseTimer ?? 3, { alive: entry.alive, restoring: true });
       e.deadTime = entry.deadTime ?? 0;
     } else if (!entry.alive) {
       // a corpse that persists — settle it into the prone pose immediately
@@ -443,6 +445,7 @@ export class Game {
       e.downed = false;
       e.state = 'dead';
       e.deadTime = Math.max(entry.deadTime ?? 0, 1.2);
+      e._fallSoundPlayed = true;
       e.riseAt = entry.riseAt ?? null;
       // drive the death animation to its resting pose
       for (let i = 0; i < 6; i++) e.updateDead(0.2);
@@ -642,7 +645,6 @@ export class Game {
         if (!this.enemies.some(e => e.deathKey === key)) this._spawnRosterEnemy(key, entry);
         const pan = Math.max(-1, Math.min(1, (entry.x - this.player.x) * 0.06));
         this.audio.doorCreak(pan, 0.9);
-        this.audio.creatureFall(pan);
         this.toast('A door opens behind you.');
       }
     }
@@ -733,7 +735,6 @@ export class Game {
     const pan = Math.max(-1, Math.min(1, (best.x - this.player.x) * 0.06));
     this.audio.doorCreak(pan, 0.9);
     this.audio.zombieGroan(pan, 0.9, 1);
-    this.audio.creatureFall(pan);
 
     const destination = resolveSpawn(this.rooms[best.to.room], best.to.spawn);
     this.roster.set(enemy.deathKey, {
@@ -1295,6 +1296,7 @@ export class Game {
     this.blood?.update(dt);
     for (const pr of this.projectiles || []) pr.update(dt);
     this.fx.smoke.update(dt);
+    this.fx.shells.update(dt);
     this.tickOffscreenRoster(dt);
 
     /* The retry card STAYS UP after the body turns.
@@ -1923,6 +1925,7 @@ export class Game {
     this.camFill.position.copy(this.camera.camera.position).lerp(new THREE.Vector3(p.x, 1.6, p.z), 0.55);
     this.fx.smoke.update(dt);
     this.fx.flashPool.update(dt);
+    this.fx.shells.update(dt);
     this.blood?.update(dt);
 
     // threat-driven audio/grade

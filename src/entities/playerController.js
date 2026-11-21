@@ -596,7 +596,6 @@ export class PlayerController {
     if (knockedDown && e.enterDowned) {
       // the shove floors it. It is not dead — it will be up again shortly.
       e.enterDowned((sprint ? 3.0 : 2.4) + Math.random() * 2.0, { alive: true });
-      this.game.audio.creatureFall?.(clamp((e.x - this.x) * 0.05, -1, 1));
       this.game.camera.addShake(0.35);
     } else {
       e.stagger = Math.max(e.stagger, 0.85);
@@ -702,6 +701,11 @@ export class PlayerController {
     game.camera.fovKick = w.kick * 1.2;
     game.camera.addShake(w.kick * 0.28);
     game.audio.gunshot(w.sound, 0);
+    if (game.fx.shells && (w.id === 'handgun' || w.id === 'shotgun')) {
+      const eject = new THREE.Vector3();
+      this.rig.gun.getWorldPosition(eject);
+      game.fx.shells?.eject(eject, this.yaw, w.id === 'shotgun');
+    }
     if (w.silent) game.emitNoise(this.x, this.z, 0.22, 4);
     else game.noise(this.x, this.z, w.kind === 'gun' ? 16 : 9);
     if (!w.silent) game.emitNoise(this.x, this.z, 1.0, 26);
@@ -872,9 +876,8 @@ export class PlayerController {
       (this._reloadCues ||= new Set()).add(name);
       this.game.audio.reload(name);
     };
-    if (t >= 0.04) cue(0);                     // magazine release / hand to gun
-    if (t >= 0.42) cue(1);                     // fresh magazine seated
-    if (t >= 0.72) cue(2);                     // slide racked
+    if (t >= 0.42) cue(0);                     // magazine inserted
+    if (t >= 0.72) cue(1);                     // rack the slide
 
     // how far the gun has dropped out of the aim line (0 = up, 1 = fully down)
     let dip;
@@ -948,7 +951,6 @@ export class PlayerController {
     const take = Math.min(need, bestCount);
     this.game.inventory.remove(AMMO_KIND[bestPool] || 'ammo_' + bestPool, take);
     this.clip += take;
-    this.game.audio.reload(3);
     this.game.toast(`${w.name} LOADED — ${this.clip}/${w.clip}`);
     this.game.refreshHUD();
   }
@@ -1006,6 +1008,7 @@ export class PlayerController {
     this.game.audio.ouch('death', this.game.voiceWho);
     this.state = PlayerState.DEAD;
     this.deadTimer = 0;
+    this._fallSoundPlayed = false;
     this.aiming = false;
     this.rig.gun.visible = false;
     this.turning = false;
@@ -1209,6 +1212,10 @@ export class PlayerController {
 
     if (s === PlayerState.DEAD) {
       this.deadTimer += dt;
+      if (!this._fallSoundPlayed && this.deadTimer >= 0.7) {
+        this._fallSoundPlayed = true;
+        this.game.audio.creatureFall?.(0);
+      }
       this.updateDeathPause(dt);
       if (this.turning) { this.updateTurning(dt); return; }
       /* Fall flat on your BACK and stay on top of the boards.

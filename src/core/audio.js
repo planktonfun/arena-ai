@@ -6,9 +6,10 @@
 const SAMPLE_FILES = {
   uiMove: 'CURSOR (2).mp3', uiSelect: 'DECIDE.mp3', uiBack: 'Cancel (2).mp3',
   shoot: 'sounds/Weapons/shoot.mp3', swoosh: 'sounds/Weapons/swoosh.mp3',
-  hitMetal: 'sounds/Weapons/bullet-hitting-metal.mp3',
-  magDrop: 'sounds/Weapons/magazine drop.mp3', reload: 'sounds/Weapons/reload.mp3',
-  loadBullet: 'sounds/Weapons/load one bullet.mp3', clank: 'sounds/Weapons/clank.mp3',
+  shellLand: 'sounds/Weapons/expelled-bullet-hitting-the-floor.mp3',
+  reloadBegin: 'sounds/Weapons/reload-begin.mp3', reloadEnd: 'sounds/Weapons/reload-end.mp3',
+  dryFire: 'sounds/Weapons/shoot-no-bullet.mp3',
+  bodyFall: 'sounds/Rooms effect/fallen-down.mp3',
   doorOpen: 'sounds/Doors/door-opening.mp3', doorClose: 'sounds/Doors/door-closing.mp3',
   step1: 'sounds/Rooms effect/footstep-1.mp3', step2: 'sounds/Rooms effect/footstep-2.mp3',
   bite1: 'sounds/enemies/bite-sound-1.mp3', bite2: 'sounds/enemies/bite-sound-2.mp3',
@@ -18,7 +19,7 @@ const SAMPLE_FILES = {
     ...[1, 2, 3].map(n => [`${who}Hurt${n}`, `sounds/Voice, hurt effects/${who}-hurt-${n}.mp3`]),
   ])),
   ambientIndoor: 'sounds/Background Music/indoors.mp3',
-  ambientHall: 'sounds/Background Music/windy-hallway.mp3',
+  ambientHall: 'sounds/Background Music/indoors2.mp3',
 };
 
 export class AudioEngine {
@@ -117,11 +118,15 @@ export class AudioEngine {
       try {
         if (this._preloadPromise) await this._preloadPromise;
         let bytes = this._sampleBytes.get(name);
-        if (!bytes && this._preloadPromise) return null;
         if (!bytes) {
-          const response = await fetch(url);
-          if (!response.ok) throw new Error(`HTTP ${response.status}`);
-          bytes = await response.arrayBuffer();
+          // A failed preload should not permanently silence a track.
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 10000);
+          try {
+            const response = await fetch(url, { signal: controller.signal });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            bytes = await response.arrayBuffer();
+          } finally { clearTimeout(timer); }
         }
         const buffer = await this.ctx.decodeAudioData(bytes.slice(0));
         this._sampleBytes.delete(name);
@@ -144,14 +149,18 @@ export class AudioEngine {
 
   async _startRoomSample(profile) {
     const generation = this._ambienceGeneration;
-    const name = profile === 'hall' || profile === 'corridor' ? 'ambientHall' : 'ambientIndoor';
+    const name = profile === 'corridor' ? 'ambientHall' : 'ambientIndoor';
     const buffer = await this._loadSample(name);
-    if (!buffer || !this.ambienceOn || generation !== this._ambienceGeneration) return;
+    if (!this.ambienceOn || generation !== this._ambienceGeneration) return;
+    if (!buffer) {
+      this._startProceduralAmbience(profile);
+      return;
+    }
     const source = this.ctx.createBufferSource();
     const volume = this.ctx.createGain();
     source.buffer = buffer;
     source.loop = true;
-    volume.gain.value = 0.23;
+    volume.gain.value = 0.8;
     source.connect(volume).connect(this.bus.music);
     source.start();
     this._roomSample = { source, volume };
@@ -360,19 +369,21 @@ export class AudioEngine {
     this._tone({ freq: cfg.body, to: cfg.toneTo, dur: cfg.dur * 1.4, type: 'triangle', gain: cfg.g * 0.55, pan });
   }
 
-  dryFire() { this._burst({ dur: 0.05, freq: 2600, q: 4, gain: 0.18, type: 'bandpass', bus: 'ui' }); }
+  dryFire() { if (!this.ready || this._playSample('dryFire')) return; this._burst({ dur: 0.05, freq: 2600, q: 4, gain: 0.18, type: 'bandpass', bus: 'ui' }); }
+
+  shellLand(pan = 0) {
+    if (!this.ready || this._playSample('shellLand', { pan, gain: 0.65 })) return;
+    this._tone({ freq: 1900, to: 1100, dur: 0.08, type: 'triangle', gain: 0.08, pan });
+  }
 
   /**
-   * Reload stages, each a distinct mechanical noise so you can hear where in
-   * the sequence you are:
-   *   0  magazine released — a light catch and the mag dropping free
-   *   1  fresh magazine seated — a solid, satisfying clack
-   *   2  slide racked — sharp snap with a springy tail
-   *   3  ready (unused by the animation, kept for compatibility)
+   * Two sampled reload cues, timed to the animation:
+   *   0  fresh magazine seated
+   *   1  slide racked
    */
   reload(stage = 0) {
     if (!this.ready) return;
-    const sample = ['magDrop', 'loadBullet', 'reload', 'clank'][stage];
+    const sample = stage === 0 ? 'reloadBegin' : stage === 1 ? 'reloadEnd' : null;
     if (sample && this._playSample(sample)) return;
     if (stage === 0) {
       // small catch, then the magazine sliding out and dropping
@@ -400,7 +411,7 @@ export class AudioEngine {
     this._burst({ dur: 0.14, freq: 320, q: 1.6, gain: 0.4, pan, type: 'lowpass' });
     this._burst({ dur: 0.06, freq: 1800, q: 1, gain: 0.16, pan });
   }
-  hitWall(pan = 0) { if (!this.ready || this._playSample('hitMetal', { pan })) return; this._burst({ dur: 0.07, freq: 3000, q: 3, gain: 0.18, pan }); }
+  hitWall(pan = 0) { if (!this.ready) return; this._burst({ dur: 0.07, freq: 3000, q: 3, gain: 0.18, pan }); }
 
   explosion(pan = 0) {
     if (!this.ready) return;
@@ -703,7 +714,8 @@ export class AudioEngine {
 
   /** room tone for the RPD: distant water drip + HVAC hum */
   rpdAmbience(profile = 'hall') {
-    if (!this.ready || this._rpdOn) return;
+    // The MP3 is the room soundtrack, not a layer under the old synth bed.
+    if (!this.ready || this._rpdOn || this.ambienceOn) return;
     const c = this.ctx;
     this._rpdOn = true;
     this._rpdNodes = [];
@@ -855,6 +867,7 @@ export class AudioEngine {
   /** body hitting the floor — a heavy, flat thump */
   creatureFall(pan = 0) {
     if (!this.ready) return;
+    if (this._playSample('bodyFall', { bus: 'world', pan })) return;
     this._burst({ dur: 0.22, freq: 260, q: 0.9, gain: 0.35, pan, type: 'lowpass', bus: 'world' });
     this._tone({ freq: 96, to: 44, dur: 0.26, type: 'sine', gain: 0.22, pan, bus: 'world' });
   }
@@ -933,7 +946,12 @@ export class AudioEngine {
     if (!this.ready || this.ambienceOn) return;
     this.ambienceOn = true;
     this.profile = profile;
+    this.stopRpdAmbience();
     this._startRoomSample(profile);
+  }
+
+  // Only used when the requested MP3 cannot be loaded or decoded.
+  _startProceduralAmbience(profile) {
     const c = this.ctx;
 
     const PRESETS = {
@@ -1057,6 +1075,7 @@ export class AudioEngine {
     clearInterval(this._groanTimer);
     this._ambNodes.forEach((n) => { try { n.stop && n.stop(); n.disconnect(); } catch (_) {} });
     this._ambNodes = [];
+    this._shimmerGain = null;
   }
 
   setVolume(v) {
