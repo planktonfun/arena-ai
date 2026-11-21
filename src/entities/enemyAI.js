@@ -215,7 +215,7 @@ export class Enemy {
         // it lost you. Rather than milling about, it goes for the nearest door.
         this.doorHuntTimer -= dt;
         if (this.doorHuntTimer <= 0) { this.state = 'wander'; break; }
-        this.game.enemyUseDoor(this);
+        this.game.enemyUseDoor(this, dt);
         break;
       }
     }
@@ -780,6 +780,7 @@ export class Enemy {
 
   enterDowned(seconds = 4, opts = {}) {
     this.downed = true;
+    this._fallSoundPlayed = !!opts.restoring;
     // A knocked-down LIVING zombie keeps its wounds. Only a body that was dead
     // and is now getting back up comes back at partial health.
     this.knockedDown = !!opts.alive;
@@ -809,6 +810,11 @@ export class Enemy {
     this.model.legL.userData.shin.rotation.x += (0.18 - this.model.legL.userData.shin.rotation.x) * 0.25;
     this.model.legR.userData.shin.rotation.x += (0.18 - this.model.legR.userData.shin.rotation.x) * 0.25;
     this.deadTime += dt;
+    if (!this._fallSoundPlayed && this.deadTime >= 0.45) {
+      this._fallSoundPlayed = true;
+      const pan = clamp((this.x - (this.game.player?.x ?? this.x)) * 0.06, -1, 1);
+      this.game.audio.creatureFall?.(pan);
+    }
     // a twitch before it rises, so a careful player can notice
     if (this.riseTimer < 1.2 && this.riseTimer > 0) {
       const tw = Math.sin((1.2 - this.riseTimer) * 26) * 0.06;
@@ -1037,6 +1043,7 @@ export class Enemy {
     this.alive = false;
     this.deadTime = 0;
     this.state = 'dead';
+    this._fallSoundPlayed = false;
     this.stoppedFeeding = !!this.feedingOn;
     this.stopFeeding();
     this.tongue && (this.model.tongue.visible = false);
@@ -1096,6 +1103,11 @@ export class Enemy {
 
   updateDead(dt) {
     this.deadTime += dt;
+    if (!this._fallSoundPlayed && this.deadTime >= 0.65) {
+      this._fallSoundPlayed = true;
+      const pan = clamp((this.x - (this.game.player?.x ?? this.x)) * 0.06, -1, 1);
+      this.game.audio.creatureFall?.(pan);
+    }
     // the shamble's sideways list must not follow the body down
     this.model.rig.rotation.z *= 0.90;
     if (Math.abs(this.model.rig.rotation.z) < 0.004) this.model.rig.rotation.z = 0;

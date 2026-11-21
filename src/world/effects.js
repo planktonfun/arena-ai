@@ -304,6 +304,60 @@ function splatTex(renderer, seed) {
   return _splatCache.get(key);
 }
 
+// Spent casings bounce once, sound on impact, and are bounded per room.
+export class ShellSystem {
+  constructor(game) {
+    this.game = game;
+    this.items = [];
+    this.geometry = new THREE.CylinderGeometry(0.025, 0.025, 0.11, 6);
+    this.material = new THREE.MeshStandardMaterial({ color: 0xc6a451, metalness: 0.65, roughness: 0.38 });
+    this.shotgunMaterial = new THREE.MeshStandardMaterial({ color: 0x922c22, metalness: 0.2, roughness: 0.5 });
+    this.max = 40;
+  }
+
+  eject(position, yaw, shotgun = false) {
+    const mesh = new THREE.Mesh(this.geometry, shotgun ? this.shotgunMaterial : this.material);
+    mesh.position.copy(position);
+    mesh.rotation.z = Math.PI / 2;
+    this.game.scene.add(mesh);
+    const speed = 1.1 + Math.random() * 0.45;
+    this.items.push({ mesh, vx: Math.cos(yaw) * speed, vz: -Math.sin(yaw) * speed,
+      vy: 1.8 + Math.random() * 0.4, age: 0, landed: false });
+    while (this.items.length > this.max) this.game.scene.remove(this.items.shift().mesh);
+  }
+
+  update(dt) {
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const shell = this.items[i];
+      shell.age += dt;
+      if (!shell.landed) {
+        shell.vy -= 9.8 * dt;
+        shell.mesh.position.x += shell.vx * dt;
+        shell.mesh.position.z += shell.vz * dt;
+        shell.mesh.position.y += shell.vy * dt;
+        shell.mesh.rotation.x += dt * 14;
+        shell.mesh.rotation.z += dt * 11;
+        if (shell.mesh.position.y <= 0.08) {
+          shell.mesh.position.y = 0.08;
+          shell.mesh.rotation.set(0, shell.mesh.rotation.y, Math.PI / 2);
+          shell.landed = true;
+          const pan = Math.max(-1, Math.min(1, (shell.mesh.position.x - (this.game.player?.x ?? 0)) * 0.06));
+          this.game.audio.shellLand?.(pan);
+        }
+      }
+      if (shell.age >= 12) {
+        this.game.scene.remove(shell.mesh);
+        this.items.splice(i, 1);
+      }
+    }
+  }
+
+  clear() {
+    for (const item of this.items) this.game.scene.remove(item.mesh);
+    this.items.length = 0;
+  }
+}
+
 export class BloodSystem {
   constructor(game) {
     this.game = game;

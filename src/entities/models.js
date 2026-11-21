@@ -254,6 +254,19 @@ export function makePlayer(character = 'leon') {
   h.armR.userData.fore.add(gun);
   gun.visible = false;
 
+  // A combat knife sits in the right hand, pointing along the forearm.
+  const knife = new THREE.Group();
+  const handle = box(0.065, 0.14, 0.065, 0x292a28);
+  const guard = box(0.13, 0.035, 0.075, 0x5a5d5c);
+  const blade = box(0.085, 0.31, 0.025, 0xb3bcc0);
+  handle.position.y = -0.02;
+  guard.position.y = -0.105;
+  blade.position.y = -0.27;
+  knife.add(handle, guard, blade);
+  knife.position.set(0, -0.36, 0.02);
+  h.armR.userData.fore.add(knife);
+  knife.visible = false;
+
   // flashlight cone (cheap spotlight parented to head)
   const spot = new THREE.SpotLight(0xfff0d0, 0, 14, 0.55, 0.6, 1.2);
   spot.position.set(0, 0, 0.1);
@@ -264,6 +277,7 @@ export function makePlayer(character = 'leon') {
   spot.target = spotTarget;
 
   h.gun = gun;
+  h.knife = knife;
   h.muzzle = muzzle;
   h.spot = spot;
   h.character = character;

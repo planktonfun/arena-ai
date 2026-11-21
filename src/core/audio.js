@@ -2,6 +2,28 @@
 // audio.js — sampled UI sounds plus procedural SFX, ambience and stings.
 // ============================================================
 
+// Only explicitly named assets are mapped; numbered files need identification.
+const SAMPLE_FILES = {
+  uiMove: 'CURSOR (2).mp3', uiSelect: 'DECIDE.mp3', uiBack: 'Cancel (2).mp3',
+  shoot: 'sounds/Weapons/shoot.mp3', swoosh: 'sounds/Weapons/swoosh.mp3',
+  shellLand: 'sounds/Weapons/expelled-bullet-hitting-the-floor.mp3',
+  reloadBegin: 'sounds/Weapons/reload-begin.mp3', reloadEnd: 'sounds/Weapons/reload-end.mp3',
+  dryFire: 'sounds/Weapons/shoot-no-bullet.mp3',
+  bodyFall: 'sounds/Rooms effect/fallen-down.mp3',
+  doorOpen: 'sounds/Doors/door-opening.mp3', doorClose: 'sounds/Doors/door-closing.mp3',
+  step1: 'sounds/Rooms effect/footstep-1.mp3', step2: 'sounds/Rooms effect/footstep-2.mp3',
+  bite1: 'sounds/enemies/bite-sound-1.mp3', bite2: 'sounds/enemies/bite-sound-2.mp3',
+  ...Object.fromEntries([1, 2, 3, 4].map(n => [`moan${n}`, `sounds/enemies/zombie-moan-${n}.mp3`])),
+  ...Object.fromEntries(['claire', 'leo'].flatMap(who => [
+    [`${who}Death`, `sounds/Voice, hurt effects/${who}-dies.mp3`],
+    ...[1, 2, 3].map(n => [`${who}Hurt${n}`, `sounds/Voice, hurt effects/${who}-hurt-${n}.mp3`]),
+  ])),
+  titleMusic: 'sounds/Background Music/intro-reading.mp3',
+  survivorIntro: 'sounds/Voice, hurt effects/CORE17 00002.mp3',
+  ambientIndoor: 'sounds/Background Music/indoors.mp3',
+  ambientHall: 'sounds/Background Music/indoors2.mp3',
+};
+
 export class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -13,6 +35,11 @@ export class AudioEngine {
     this.volume = 0.85;
     this.muted = false;
     this.samples = new Map();
+    this._sampleLoads = new Map();
+    this._sampleBytes = new Map();
+    this._preloadPromise = null;
+    this._ambienceGeneration = 0;
+    this._titleGeneration = 0;
   }
 
   async init() {
@@ -57,24 +84,132 @@ export class AudioEngine {
 
     this.noise = this._noiseBuffer(2.0);
     this.ready = true;
-    // Load after audio is initialized; gameplay never waits on network/decode.
-    this._loadSamples();
+    // Decode in the background as soon as a gesture unlocks audio.
+    this._decodePromise = this._loadSamples();
+  }
+
+  // Fetch ahead of the first gesture; decoding still uses the unlocked context.
+  preload() {
+    if (this._preloadPromise) return this._preloadPromise;
+    this._preloadPromise = Promise.all(Object.entries(SAMPLE_FILES).map(async ([name, file]) => {
+      const url = 'assets/Resident Evil 2 SFX/' + file.split('/').map(encodeURIComponent).join('/');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10000);
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        this._sampleBytes.set(name, await response.arrayBuffer());
+      } catch (err) {
+        console.warn(`Could not preload audio sample ${file}`, err);
+      } finally { clearTimeout(timer); }
+    }));
+    return this._preloadPromise;
+  }
+
+  async prepare() {
+    await this.init();
+    await this._decodePromise;
+  }
+
+  async _loadSample(name) {
+    if (this.samples.has(name)) return this.samples.get(name);
+    if (this._sampleLoads.has(name)) return this._sampleLoads.get(name);
+    const file = SAMPLE_FILES[name];
+    if (!file) return null;
+    const url = 'assets/Resident Evil 2 SFX/' + file.split('/').map(encodeURIComponent).join('/');
+    const promise = (async () => {
+      try {
+        if (this._preloadPromise) await this._preloadPromise;
+        let bytes = this._sampleBytes.get(name);
+        if (!bytes) {
+          // A failed preload should not permanently silence a track.
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 10000);
+          try {
+            const response = await fetch(url, { signal: controller.signal });
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            bytes = await response.arrayBuffer();
+          } finally { clearTimeout(timer); }
+        }
+        const buffer = await this.ctx.decodeAudioData(bytes.slice(0));
+        this._sampleBytes.delete(name);
+        this.samples.set(name, buffer);
+        return buffer;
+      } catch (err) {
+        console.warn(`Could not load audio sample ${file}`, err);
+        return null;
+      } finally {
+        this._sampleLoads.delete(name);
+      }
+    })();
+    this._sampleLoads.set(name, promise);
+    return promise;
   }
 
   async _loadSamples() {
-    const base = 'assets/Resident Evil 2 SFX/';
-    const files = { uiMove: 'CURSOR (2).wav', uiSelect: 'DECIDE.wav', uiBack: 'Cancel (2).wav' };
-    await Promise.all(Object.entries(files).map(async ([name, file]) => {
-      try {
-        const response = await fetch(base + encodeURIComponent(file));
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
-        this.samples.set(name, buffer);
-      } catch (err) {
-        // The synthesized sound remains available when a sample is unavailable.
-        console.warn(`Could not load audio sample ${file}`, err);
-      }
-    }));
+    await Promise.all(Object.keys(SAMPLE_FILES).map(name => this._loadSample(name)));
+  }
+
+  async _startRoomSample(profile) {
+    const generation = this._ambienceGeneration;
+    const name = profile === 'corridor' ? 'ambientHall' : 'ambientIndoor';
+    const buffer = await this._loadSample(name);
+    if (!this.ambienceOn || generation !== this._ambienceGeneration) return;
+    if (!buffer) {
+      this._startProceduralAmbience(profile);
+      return;
+    }
+    const source = this.ctx.createBufferSource();
+    const volume = this.ctx.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    volume.gain.value = 0.8;
+    source.connect(volume).connect(this.bus.music);
+    source.start();
+    this._roomSample = { source, volume };
+  }
+
+  async startTitleMusic() {
+    if (!this.ready || this._titleMusic) return;
+    const generation = ++this._titleGeneration;
+    const buffer = await this._loadSample('titleMusic');
+    if (!buffer || generation !== this._titleGeneration || this._titleMusic) return;
+    const source = this.ctx.createBufferSource();
+    const volume = this.ctx.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    volume.gain.value = 0.7;
+    source.connect(volume).connect(this.bus.music);
+    source.start();
+    this._titleMusic = { source, volume };
+  }
+
+  stopTitleMusic() {
+    this._titleGeneration++;
+    if (!this._titleMusic) return;
+    try { this._titleMusic.source.stop(); } catch (_) {}
+    this._titleMusic.source.disconnect();
+    this._titleMusic.volume.disconnect();
+    this._titleMusic = null;
+  }
+
+  async playSurvivorIntro() {
+    await this.prepare();
+    this.stopTitleMusic();
+    if (!this.ready) return;
+    const buffer = await this._loadSample('survivorIntro');
+    if (!buffer) return;
+    if (this.ctx.state === 'suspended') {
+      try { await this.ctx.resume(); } catch (_) { return; }
+      if (this.ctx.state === 'suspended') return;
+    }
+    await new Promise(resolve => {
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(this.bus.music);
+      source.onended = () => { source.disconnect(); resolve(); };
+      try { source.start(); } catch (_) { source.disconnect(); resolve(); }
+    });
   }
 
   _playSample(name, { bus = 'sfx', gain = 1, pan = 0 } = {}) {
@@ -183,6 +318,7 @@ export class AudioEngine {
    */
   footstep(surface = 'wet', vol = 0.22, pan = 0, echo = true) {
     if (!this.ready) return;
+    if (this._playSample(Math.random() < 0.5 ? 'step1' : 'step2', { gain: Math.min(1, vol * 2), pan })) return;
     const v = vol * 3.1;
 
     // ---- the weight ----
@@ -261,6 +397,8 @@ export class AudioEngine {
 
   gunshot(kind = 'handgun', pan = 0) {
     if (!this.ready) return;
+    if (kind === 'handgun' && this._playSample('shoot', { pan })) return;
+    if (kind === 'knife' && this._playSample('swoosh', { pan })) return;
     const cfg = {
       handgun: { f: 1800, dur: 0.16, g: 0.5, body: 220, toneTo: 60 },
       shotgun: { f: 900, dur: 0.4, g: 0.8, body: 120, toneTo: 34 },
@@ -277,18 +415,22 @@ export class AudioEngine {
     this._tone({ freq: cfg.body, to: cfg.toneTo, dur: cfg.dur * 1.4, type: 'triangle', gain: cfg.g * 0.55, pan });
   }
 
-  dryFire() { this._burst({ dur: 0.05, freq: 2600, q: 4, gain: 0.18, type: 'bandpass', bus: 'ui' }); }
+  dryFire() { if (!this.ready || this._playSample('dryFire')) return; this._burst({ dur: 0.05, freq: 2600, q: 4, gain: 0.18, type: 'bandpass', bus: 'ui' }); }
+
+  shellLand(pan = 0) {
+    if (!this.ready || this._playSample('shellLand', { pan, gain: 0.65 })) return;
+    this._tone({ freq: 1900, to: 1100, dur: 0.08, type: 'triangle', gain: 0.08, pan });
+  }
 
   /**
-   * Reload stages, each a distinct mechanical noise so you can hear where in
-   * the sequence you are:
-   *   0  magazine released — a light catch and the mag dropping free
-   *   1  fresh magazine seated — a solid, satisfying clack
-   *   2  slide racked — sharp snap with a springy tail
-   *   3  ready (unused by the animation, kept for compatibility)
+   * Two sampled reload cues, timed to the animation:
+   *   0  fresh magazine seated
+   *   1  slide racked
    */
   reload(stage = 0) {
     if (!this.ready) return;
+    const sample = stage === 0 ? 'reloadBegin' : stage === 1 ? 'reloadEnd' : null;
+    if (sample && this._playSample(sample)) return;
     if (stage === 0) {
       // small catch, then the magazine sliding out and dropping
       this._burst({ dur: 0.03, freq: 2200, q: 6, gain: 0.20, bus: 'sfx' });
@@ -315,7 +457,7 @@ export class AudioEngine {
     this._burst({ dur: 0.14, freq: 320, q: 1.6, gain: 0.4, pan, type: 'lowpass' });
     this._burst({ dur: 0.06, freq: 1800, q: 1, gain: 0.16, pan });
   }
-  hitWall(pan = 0) { this._burst({ dur: 0.07, freq: 3000, q: 3, gain: 0.18, pan }); }
+  hitWall(pan = 0) { if (!this.ready) return; this._burst({ dur: 0.07, freq: 3000, q: 3, gain: 0.18, pan }); }
 
   explosion(pan = 0) {
     if (!this.ready) return;
@@ -405,6 +547,7 @@ export class AudioEngine {
 
   doorCreak(pan = 0, dur = 1.7) {
     if (!this.ready) return;
+    if (this._playSample('doorOpen', { bus: 'world', pan })) return;
     const c = this.ctx, t0 = this.t;
 
     // low wooden groan: two saws a hair apart, swept through a resonant band
@@ -440,6 +583,7 @@ export class AudioEngine {
 
   doorSlam() {
     if (!this.ready) return;
+    if (this._playSample('doorClose', { bus: 'world' })) return;
     this._burst({ dur: 0.34, freq: 300, q: 0.8, gain: 0.75, type: 'lowpass' });
     this._tone({ freq: 120, to: 38, dur: 0.4, type: 'sine', gain: 0.6 });
     // the building answering
@@ -486,6 +630,7 @@ export class AudioEngine {
 
   zombieGroan(pan = 0, dist = 0.6, variant = 0) {
     if (!this.ready) return;
+    if (this._playSample(`moan${Math.floor(Math.random() * 4) + 1}`, { bus: 'world', gain: Math.max(0, dist), pan })) return;
     const v = 0.9 + variant * 0.12;
     // The groan has to be audible from the other room or it does no work. The
     // old one was two quiet nodes at 0.16 gain and was swallowed whole; this
@@ -615,7 +760,8 @@ export class AudioEngine {
 
   /** room tone for the RPD: distant water drip + HVAC hum */
   rpdAmbience(profile = 'hall') {
-    if (!this.ready || this._rpdOn) return;
+    // The MP3 is the room soundtrack, not a layer under the old synth bed.
+    if (!this.ready || this._rpdOn || this.ambienceOn) return;
     const c = this.ctx;
     this._rpdOn = true;
     this._rpdNodes = [];
@@ -667,6 +813,11 @@ export class AudioEngine {
   ouch(kind = 'hit', who = null) {
     if (!this.ready) return;
     const W = who || this.who || 'leon';
+    if (['hit', 'big', 'bite', 'death'].includes(kind)) {
+      const voice = W === 'claire' ? 'claire' : 'leo';
+      const sample = kind === 'death' ? `${voice}Death` : `${voice}Hurt${Math.floor(Math.random() * 3) + 1}`;
+      if (this._playSample(sample, { bus: 'sfx' })) return;
+    }
     const base = W === 'claire' ? 232 : 168;
     const fmt = (freq, dur, gain, slide = 1, fm2 = 2.4) => {
       // glottal source -> two formant bandpasses = a breathy "uh/ah"
@@ -762,6 +913,7 @@ export class AudioEngine {
   /** body hitting the floor — a heavy, flat thump */
   creatureFall(pan = 0) {
     if (!this.ready) return;
+    if (this._playSample('bodyFall', { bus: 'world', pan })) return;
     this._burst({ dur: 0.22, freq: 260, q: 0.9, gain: 0.35, pan, type: 'lowpass', bus: 'world' });
     this._tone({ freq: 96, to: 44, dur: 0.26, type: 'sine', gain: 0.22, pan, bus: 'world' });
   }
@@ -773,6 +925,7 @@ export class AudioEngine {
    */
   bite(pan = 0) {
     if (!this.ready) return;
+    if (this._playSample(Math.random() < 0.5 ? 'bite1' : 'bite2', { bus: 'world', pan })) return;
     // jaw snapping shut
     this._burst({ dur: 0.045, freq: 2600, q: 1.6, gain: 0.5, pan, bus: 'sfx' });
     this._tone({ freq: 220, to: 90, dur: 0.07, type: 'square', gain: 0.16, pan, bus: 'sfx' });
@@ -839,6 +992,12 @@ export class AudioEngine {
     if (!this.ready || this.ambienceOn) return;
     this.ambienceOn = true;
     this.profile = profile;
+    this.stopRpdAmbience();
+    this._startRoomSample(profile);
+  }
+
+  // Only used when the requested MP3 cannot be loaded or decoded.
+  _startProceduralAmbience(profile) {
     const c = this.ctx;
 
     const PRESETS = {
@@ -951,10 +1110,18 @@ export class AudioEngine {
   stopAmbience() {
     if (!this.ready) return;
     this.ambienceOn = false;
+    this._ambienceGeneration++;
+    if (this._roomSample) {
+      try { this._roomSample.source.stop(); } catch (_) {}
+      this._roomSample.source.disconnect();
+      this._roomSample.volume.disconnect();
+      this._roomSample = null;
+    }
     clearInterval(this._ambTimer);
     clearInterval(this._groanTimer);
     this._ambNodes.forEach((n) => { try { n.stop && n.stop(); n.disconnect(); } catch (_) {} });
     this._ambNodes = [];
+    this._shimmerGain = null;
   }
 
   setVolume(v) {
