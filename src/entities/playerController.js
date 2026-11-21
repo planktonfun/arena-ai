@@ -840,7 +840,6 @@ export class PlayerController {
     this.reloadTotal = this.reloadTimer;
     this.reloadAnimT = 0;
     this.aiming = false;             // you cannot hold a bead while reloading
-    this.game.audio.reload(0);
   }
 
   /** total reload time in seconds, by weapon */
