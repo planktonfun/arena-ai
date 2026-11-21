@@ -1,0 +1,92 @@
+// ============================================================
+// main.js — boot sequence for the R.P.D. build
+// ============================================================
+import { Game } from './game.js';
+import { audio } from './core/audio.js';
+
+const canvas = document.getElementById('view');
+
+async function boot() {
+  const game = new Game(canvas);
+  window.__game = game;   // sandbox handle
+  window.game = game;
+
+  await game.ui.bootProgress([
+    'INITIALISING RENDERER', 'LOADING R.P.D. BLUEPRINTS',
+    'TUNING CAMERA ZONES', 'ARMING THE DEAD', 'READY',
+  ]);
+
+  game.renderer.render(game.scene, game.camera.camera, 0.016);
+  game.start();
+
+  // first user gesture unlocks the AudioContext (must not block boot)
+  const unlock = () => {
+    audio.init().then(() => audio.setVolume(0.8)).catch(() => {});
+    window.removeEventListener('pointerdown', unlock);
+    window.removeEventListener('keydown', unlock);
+  };
+  window.addEventListener('pointerdown', unlock, { once: true });
+  window.addEventListener('keydown', unlock, { once: true });
+
+  // ---- deep link sandbox: ?char=claire&scen=b&room=library&auto=1 ----
+  const params = new URLSearchParams(location.search);
+  if (params.has('auto')) {
+    audio.init().then(() => audio.setVolume(0.8)).catch(() => {});
+    await game.ui.beginRun(
+      game,
+      params.get('char') || 'leon',
+      params.get('scen') || 'a',
+      params.get('diff') || 'standard'
+    );
+    const room = params.get('room');
+    if (room) game.warpTo(room);
+    if (params.has('debug')) game.debug.show();
+  }
+
+  window.addEventListener('resize', () => {
+    game.renderer.resize?.();
+    game.camera.resize(game.renderer.aspect);
+  });
+
+  // ---- title screen keyboard nav ----
+  let idx = 0;
+  const btns = () => Array.from(document.querySelectorAll('#title .title-menu button:not(:disabled)'));
+  const hi = () => {
+    document.querySelectorAll('#title .title-menu button').forEach((b) => b.classList.remove('sel'));
+    const list = btns();
+    if (list[idx % list.length]) list[idx % list.length].classList.add('sel');
+  };
+  window.addEventListener('keydown', (e) => {
+    if (!game.ui.titleOpen) return;
+    // A modal (survivor / route picker) owns the keyboard while it is open.
+    // Without this, Enter re-clicked NEW GAME and dumped you back to the
+    // survivor list the instant you confirmed a scenario.
+    if (game.ui.modalOpen) return;
+    if (document.activeElement && document.activeElement.tagName === 'BUTTON'
+        && game.ui.el.modal && !game.ui.el.modal.classList.contains('hidden')) return;
+    const list = btns();
+    if (!list.length) return;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') { idx = (idx + 1) % list.length; hi(); audio.uiMove?.(); }
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') { idx = (idx - 1 + list.length) % list.length; hi(); audio.uiMove?.(); }
+    if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); list[idx % list.length]?.click(); }
+  });
+  setTimeout(hi, 150);
+
+  // ---- sandbox toggle ----
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Backquote') { e.preventDefault(); game.debug.toggle(); }
+  });
+
+  // click canvas to fire while aiming
+  document.getElementById('screen').addEventListener('pointerdown', (e) => {
+    if (e.target.id !== 'view' && e.target.id !== 'fx') return;
+    const g = window.__game;
+    if (g && g.running && g.player?.aiming) g.player.tryFire();
+  });
+}
+
+boot().catch((err) => {
+  console.error('BOOT FAILURE', err);
+  const hint = document.getElementById('bootHint');
+  if (hint) { hint.style.color = '#d2312c'; hint.textContent = 'BOOT ERROR: ' + err.message; }
+});

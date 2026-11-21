@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>DARKFALL — R.P.D. · PS1 Survival Horror</title>
+<link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+<div id="boot">
+  <div class="boot-inner">
+    <div class="ps-logo">DARKFALL<span>R.P.D.</span></div>
+    <div class="boot-line">SURVIVAL HORROR · RACCOON CITY · 29 SEPT 1998</div>
+    <div class="boot-bar"><i id="bootFill"></i></div>
+    <div class="boot-hint" id="bootHint">INITIALIZING…</div>
+  </div>
+</div>
+
+<div id="game-root">
+  <div id="screen">
+    <canvas id="view"></canvas>
+    <div id="grain"></div>
+    <div id="scan"></div>
+    <div id="vignette"></div>
+    <canvas id="fx"></canvas>
+  </div>
+
+  <!-- ============ HUD ============ -->
+  <div id="hud" class="hidden">
+    <div class="hud-tl">
+      <div id="condition" class="cond-fine">FINE</div>
+      <div id="pulseWrap">
+        <svg id="pulse" viewBox="0 0 158 30" preserveAspectRatio="none">
+          <path id="pulseTraceGhost" d="" fill="none" stroke="#7dfab0" stroke-width="1.6" opacity="0.22" />
+          <path id="pulseTrace" d="" fill="none" stroke="#7dfab0" stroke-width="1.6" />
+        </svg>
+        <div id="pulseMeta"><span id="pulseBpm">72</span><span>BPM</span></div>
+      </div>
+      <div id="zoneName">MAIN HALL</div>
+      <div id="routeHud">LEON · SCENARIO A</div>
+    </div>
+    <div class="hud-tr">
+      <div id="weaponHud">
+        <span id="wName">HANDGUN</span>
+        <span id="ammoHud">—</span>
+      </div>
+      <div id="objective"></div>
+    </div>
+    <div class="hud-bl">
+      <div id="timerHud" class="hidden">00:00:00</div>
+      <div id="staminaWrap" class="hidden"><i id="staminaFill"></i></div>
+    </div>
+    <div id="promptHud"></div>
+    <div id="subtitle"></div>
+  </div>
+
+  <!-- ============ TITLE ============ -->
+  <div id="title" class="overlay">
+    <div class="title-glow"></div>
+    <h1>DARKFALL<span>R.P.D.</span></h1>
+    <p class="tag">The station was supposed to be safe.<br />Something in the basement disagrees.</p>
+    <div class="title-menu">
+      <button data-act="new">NEW GAME</button>
+      <button data-act="load">CONTINUE</button>
+      <button data-act="zap" disabled>CONTINUE THE OTHER ROUTE</button>
+      <button data-act="options">OPTIONS</button>
+      <button data-act="wipe" class="wipe">CLEAR ALL SAVES</button>
+    </div>
+    <div class="title-foot">
+      <span>↑↓←→ / WASD · TANK CONTROLS</span><span>SHIFT RUN · Q QUICK TURN · SPACE DODGE</span>
+      <span>R AIM · F FIRE · E USE · I INVENTORY</span>
+    </div>
+    <div class="title-zap">SCENARIO A / B — ZAPPING SYSTEM</div>
+  </div>
+
+  <!-- ============ INVENTORY ============ -->
+  <div id="inventory" class="overlay panel side-panel hidden">
+    <div class="inv-head"><h2>INVENTORY</h2><span class="inv-slots" id="invCount">0/10</span></div>
+    <div class="inv-main">
+      <div class="inv-grid" id="invGrid"></div>
+      <div class="inv-side">
+        <div id="itemPreview"></div>
+        <div id="itemDesc">Select an item.</div>
+        <div class="inv-actions" id="invActions"></div>
+      </div>
+    </div>
+    <div class="inv-foot">
+      <span><b>ARROWS</b> move</span><span><b>ENTER</b> confirm</span><span><b>ESC / I</b> close</span>
+      <span id="invMode"></span>
+    </div>
+  </div>
+
+  <!-- ============ ITEM BOX ============ -->
+  <div id="itembox" class="overlay panel side-panel hidden">
+    <div class="inv-head"><h2>ITEM BOX</h2><span class="inv-slots" id="boxCount">0/50</span></div>
+    <div class="box-cols">
+      <div>
+        <h3>ON HAND</h3>
+        <div class="inv-grid compact" id="boxPlayer"></div>
+      </div>
+      <div>
+        <h3>STORAGE</h3>
+        <div class="inv-grid compact" id="boxStorage"></div>
+      </div>
+    </div>
+    <div class="inv-foot"><span><b>ENTER</b> transfer</span><span><b>ESC / B</b> close</span><span id="boxZapNote"></span></div>
+  </div>
+
+  <!-- ============ MODAL ============ -->
+  <div id="modal" class="overlay hidden">
+    <div class="modal-box">
+      <h2 id="modalTitle">—</h2>
+      <div id="modalBody"></div>
+      <div id="modalActions"></div>
+    </div>
+  </div>
+
+  <!-- ============ TYPEWRITER CARD (non-blocking) ============ -->
+  <div id="typeCard" class="hidden">
+    <div class="tc-head">TYPEWRITER</div>
+    <div class="tc-body" id="tcBody"></div>
+    <div class="tc-slots" id="tcSlots"></div>
+    <div class="tc-foot"><span id="tcRibbons"></span><span class="tc-warn">THE ROOM DOES NOT STOP</span></div>
+  </div>
+
+  <!-- ============ 3D DOOR TRANSITION ============
+       A real little three.js scene: the camera is locked dead still on a hallway
+       door. First the knob turns, then the panel swings inward slowly on its
+       hinge, and light spills through the gap. No camera movement, ever. -->
+  <div id="doorScene" class="hidden">
+    <canvas id="doorCanvas"></canvas>
+    <div class="door-label"></div>
+  </div>
+
+  <!-- ============ GRAB / BITE PROMPT ============ -->
+  <div id="grabPrompt" class="hidden">
+    <div class="grab-text">IT HAS YOU</div>
+    <div class="grab-bar"><i class="grab-fill"></i></div>
+    <div class="grab-hint">MASH ↑ ↓ ← → TO BREAK FREE</div>
+  </div>
+
+  <div id="fade"></div>
+  <div id="hurtFlash"></div>
+
+  <!-- ============ DEBUG ============ -->
+  <div id="debugPanel" class="hidden">
+    <div class="dbg-head">SANDBOX <button id="dbgClose">×</button></div>
+    <div id="dbgBody"></div>
+  </div>
+  <div id="toast"></div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.js" } }
+</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

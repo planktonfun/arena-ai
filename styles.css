@@ -1,0 +1,486 @@
+/* =========================================================
+   DARKFALL — R.P.D. · retro survival-horror UI skin
+   All CSS inline-friendly, no external fonts/assets.
+   ========================================================= */
+:root{
+  --blood:#8d0f10;
+  --blood-lt:#d2312c;
+  --bone:#d8d0bd;
+  --ash:#8b8578;
+  --olive:#3c4033;
+  --ink:#07080a;
+  --amber:#e0a32a;
+  --term:#7dfab0;
+  --mono: ui-monospace, "SFMono-Regular", "Consolas", "Courier New", monospace;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;height:100%;background:#000;overflow:hidden;color:var(--bone);font-family:var(--mono);}
+body{user-select:none;}
+
+#game-root{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000;}
+
+/* ---------- viewport ---------- */
+#screen{
+  position:relative;width:100%;height:100%;overflow:hidden;background:#000;
+  image-rendering:pixelated;image-rendering:-moz-crisp-edges;
+}
+#view{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated;filter:saturate(1.08) contrast(1.06);}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;}
+
+/* CRT-ish overlays */
+#grain{position:absolute;inset:-20%;pointer-events:none;opacity:.04;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>");
+  animation:grainShift .9s steps(3) infinite;}
+@keyframes grainShift{0%{transform:translate(0,0)}33%{transform:translate(-3%,2%)}66%{transform:translate(2%,-3%)}100%{transform:translate(0,0)}}
+#scan{position:absolute;inset:0;pointer-events:none;opacity:.09;
+  background:repeating-linear-gradient(to bottom, rgba(0,0,0,.55) 0 1px, rgba(0,0,0,0) 1px 3px);}
+#vignette{position:absolute;inset:0;pointer-events:none;
+  background:radial-gradient(ellipse at center, rgba(0,0,0,0) 48%, rgba(0,0,0,.34) 88%, rgba(0,0,0,.62) 100%);}
+#hurtFlash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center, rgba(140,0,0,0) 30%, rgba(150,10,10,.75) 100%);transition:opacity .12s;}
+#hurtFlash.on{opacity:1;}
+#fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:60;}
+#fade.on{opacity:1;}
+#fade.slow{transition:opacity 1.4s;}
+
+/* ---------- boot ---------- */
+#boot{position:fixed;inset:0;background:#05060a;display:flex;align-items:center;justify-content:center;z-index:200;transition:opacity .6s;}
+#boot.gone{opacity:0;pointer-events:none;}
+.boot-inner{text-align:center;width:min(520px,86vw);}
+.ps-logo{font-family:var(--mono);letter-spacing:.22em;font-size:22px;color:#b9b2a1;}
+.ps-logo span{display:block;color:var(--blood-lt);letter-spacing:.5em;font-size:34px;margin-top:6px;text-shadow:0 0 18px rgba(210,49,44,.55);}
+.boot-line{color:#57544c;font-size:10px;letter-spacing:.34em;margin:18px 0 22px;}
+.boot-bar{height:3px;background:#141519;overflow:hidden;}
+.boot-bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--blood),var(--amber));transition:width .35s;}
+.boot-hint{margin-top:12px;font-size:10px;color:#4b4943;letter-spacing:.2em;}
+
+/* ---------- HUD ---------- */
+#hud{position:absolute;inset:0;pointer-events:none;font-family:var(--mono);z-index:20;}
+#hud.hidden{display:none;}
+.hud-tl{position:absolute;left:18px;top:14px;}
+#condition{font-size:13px;letter-spacing:.28em;color:#8de08a;text-shadow:0 0 8px rgba(0,0,0,.9);}
+#condition.cond-caution{color:#e8cf4a;}
+#condition.cond-danger{color:var(--blood-lt);animation:pulseDanger 1s infinite;}
+@keyframes pulseDanger{50%{opacity:.4}}
+#healthbar{width:132px;height:6px;background:rgba(0,0,0,.6);border:1px solid rgba(216,208,189,.28);margin-top:6px;padding:1px;}
+#healthfill{display:block;height:100%;width:100%;background:linear-gradient(90deg,#3f7a3a,#83d97c);transition:width .25s;}
+
+#zoneName{margin-top:8px;font-size:9px;letter-spacing:.3em;color:#7e786c;}
+
+.hud-tr{position:absolute;right:18px;top:14px;text-align:right;}
+#weaponHud{font-size:11px;letter-spacing:.18em;color:#cdc5b2;}
+#weaponHud #ammoHud{display:block;font-size:20px;letter-spacing:.06em;color:var(--amber);margin-top:2px;}
+#objective{margin-top:8px;font-size:9px;letter-spacing:.16em;color:#6f6a5e;max-width:240px;}
+
+.hud-bl{position:absolute;left:18px;bottom:14px;}
+#timerHud{font-size:22px;letter-spacing:.1em;color:var(--term);text-shadow:0 0 10px rgba(125,250,176,.35);}
+#staminaWrap{width:96px;height:4px;background:rgba(0,0,0,.6);margin-top:6px;border:1px solid rgba(216,208,189,.2);}
+#staminaFill{display:block;height:100%;width:100%;background:#5f9bd8;transition:width .1s;opacity:0;}
+.stam-on #staminaFill{opacity:1;}
+#promptHud{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);font-size:12px;letter-spacing:.2em;
+  color:#e6dfcc;text-shadow:0 2px 6px #000;background:rgba(0,0,0,.45);padding:6px 14px;border:1px solid rgba(216,208,189,.2);opacity:0;transition:opacity .2s;}
+#promptHud.on{opacity:1;}
+#subtitle{position:absolute;left:50%;bottom:8%;transform:translateX(-50%);max-width:70%;text-align:center;
+  font-size:12px;color:#bfb9a9;text-shadow:0 2px 5px #000;opacity:0;transition:opacity .4s;letter-spacing:.06em;}
+#subtitle.on{opacity:1;}
+
+/* ---------- overlays ---------- */
+.overlay{position:absolute;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.overlay.hidden,.hidden{display:none !important;}
+
+/* title */
+#title{background:radial-gradient(ellipse at 50% 65%, rgba(90,12,8,.34) 0%, rgba(0,0,0,.94) 62%),#000;}
+.title-glow{position:absolute;inset:0;background:radial-gradient(circle at 50% 78%, rgba(224,120,40,.22), transparent 55%);pointer-events:none;}
+#title h1{font-family:var(--mono);font-size:clamp(34px,7vw,64px);letter-spacing:.16em;margin:0;color:#e2dbc9;
+  text-shadow:0 0 30px rgba(210,49,44,.5), 0 6px 0 #2a0a08;}
+#title h1 span{display:block;font-size:.52em;letter-spacing:.72em;color:var(--blood-lt);margin-top:4px;text-shadow:0 0 24px rgba(210,49,44,.8);}
+#title .tag{color:#7e7768;letter-spacing:.22em;font-size:10px;margin:20px 0 34px;text-transform:uppercase;}
+.title-menu{display:flex;flex-direction:column;gap:8px;width:min(300px,74vw);}
+.title-menu button{background:rgba(10,11,14,.72);border:1px solid rgba(216,208,189,.22);color:#c9c2b1;
+  font-family:var(--mono);font-size:12px;letter-spacing:.28em;padding:12px;cursor:pointer;transition:.15s;}
+.title-menu button:hover,.title-menu button.sel{background:var(--blood);border-color:var(--blood-lt);color:#fff;transform:translateX(3px);}
+.title-menu button:disabled{opacity:.3;cursor:not-allowed;transform:none;}
+.title-menu button.wipe{margin-top:6px;font-size:10px;letter-spacing:.22em;color:#8a5a52;
+  border-color:rgba(210,49,44,.28);background:rgba(16,8,8,.72);}
+.title-menu button.wipe:hover,.title-menu button.wipe.sel{background:rgba(120,18,14,.9);border-color:#d2312c;color:#fff;}
+/* ---------- typewriter save card: corner panel, world keeps running ---------- */
+#typeCard{position:absolute;right:22px;bottom:64px;width:282px;z-index:46;
+  background:linear-gradient(160deg,rgba(14,16,13,.96),rgba(6,7,6,.97));
+  border:1px solid rgba(125,250,176,.28);border-right-width:3px;
+  box-shadow:0 0 40px rgba(0,0,0,.8), inset 0 0 40px rgba(0,0,0,.6);
+  padding:13px 15px 11px;animation:tcIn .18s ease-out;}
+#typeCard.hidden{display:none;}
+@keyframes tcIn{from{opacity:0;transform:translateX(12px);}to{opacity:1;transform:none;}}
+.tc-head{font-size:11px;letter-spacing:.42em;color:#7dfab0;margin-bottom:9px;
+  border-bottom:1px solid rgba(125,250,176,.22);padding-bottom:7px;}
+.tc-body{font-size:10px;line-height:1.7;color:#a9a291;margin-bottom:10px;}
+.tc-body b{color:#e8dcc4;}
+.tc-slots{display:flex;flex-direction:column;gap:5px;}
+.tc-slots button{background:rgba(18,26,20,.9);border:1px solid rgba(125,250,176,.2);color:#c9e8d2;
+  font-family:var(--mono);font-size:10px;letter-spacing:.16em;padding:8px 10px;cursor:pointer;text-align:left;
+  display:flex;justify-content:space-between;gap:8px;transition:.1s;}
+.tc-slots button:hover{background:rgba(34,70,48,.95);border-color:#7dfab0;color:#fff;}
+.tc-slots button span{color:#5f7d68;font-size:9px;}
+.tc-foot{display:flex;justify-content:space-between;gap:8px;margin-top:10px;font-size:8px;
+  letter-spacing:.16em;color:#5b6b60;}
+.tc-foot .tc-warn{color:#d2312c;animation:pulseDanger 1.6s infinite;}
+
+.title-foot{position:absolute;bottom:16px;left:0;right:0;display:flex;flex-wrap:wrap;gap:18px;justify-content:center;
+  font-size:9px;letter-spacing:.16em;color:#4e4b45;padding:0 16px;}
+
+/* inventory / panels */
+.panel{background:rgba(4,5,7,.93);}
+
+/* The inventory and item box sit on the RIGHT THIRD of the screen with the
+   world still visible and still moving on the left. You are not safe in a menu. */
+.side-panel{
+  inset:auto 0 0 auto !important;
+  width:min(56vw,560px); height:100%;
+  align-items:flex-start !important; justify-content:flex-start !important;
+  padding:26px 22px 54px;
+  background:linear-gradient(100deg, rgba(4,5,7,.55) 0%, rgba(4,5,7,.94) 22%, rgba(4,5,7,.98) 100%);
+  border-left:1px solid rgba(216,208,189,.22);
+  box-shadow:-30px 0 60px rgba(0,0,0,.7);
+  animation:sideIn .16s ease-out;
+  pointer-events:auto;
+}
+@keyframes sideIn{from{transform:translateX(28px);opacity:.4}to{transform:none;opacity:1}}
+.side-panel .inv-head,.side-panel .inv-main,.side-panel .box-cols{width:100%;}
+.side-panel .inv-main{gap:14px;}
+.side-panel .inv-grid{grid-template-columns:repeat(5,58px);grid-auto-rows:58px;gap:5px;}
+.side-panel .inv-grid.compact{grid-template-columns:repeat(5,46px);grid-auto-rows:46px;}
+.side-panel .inv-side{min-width:0;flex:1 1 100%;border-left:none;padding-left:0;border-top:1px solid rgba(216,208,189,.12);padding-top:12px;margin-top:4px;}
+.side-panel #itemPreview{height:52px;font-size:32px;}
+.side-panel #itemDesc{min-height:52px;font-size:10px;}
+.side-panel .inv-foot{position:absolute;bottom:12px;width:calc(100% - 44px);justify-content:flex-start;gap:12px;font-size:8px;}
+.side-panel .box-cols{gap:14px;}
+.side-panel .inv-head h2{font-size:12px;}
+/* a live danger strip so you can see trouble without leaving the panel */
+.side-panel::after{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:linear-gradient(180deg,transparent,rgba(210,49,44,.5),transparent);
+  animation:pulseDanger 2.4s infinite;}
+.inv-head{display:flex;align-items:baseline;gap:18px;border-bottom:1px solid rgba(216,208,189,.18);padding-bottom:10px;width:min(880px,94vw);}
+.inv-head h2{margin:0;font-size:14px;letter-spacing:.4em;color:var(--bone);font-weight:500;}
+.inv-slots{font-size:10px;color:#6f6a5e;letter-spacing:.2em;}
+.inv-main{display:flex;gap:22px;width:min(880px,94vw);margin-top:16px;flex-wrap:wrap;}
+.inv-grid{display:grid;grid-template-columns:repeat(5,72px);grid-auto-rows:72px;gap:7px;}
+.inv-grid.compact{grid-template-columns:repeat(5,54px);grid-auto-rows:54px;gap:5px;}
+.slot{border:1px solid rgba(216,208,189,.16);background:rgba(24,26,30,.55);position:relative;display:flex;
+  align-items:center;justify-content:center;cursor:pointer;transition:.12s;overflow:hidden;}
+.slot.empty{cursor:default;background:rgba(14,15,18,.5);border-color:rgba(216,208,189,.07);}
+.slot.sel{border-color:var(--amber);background:rgba(224,163,42,.14);box-shadow:inset 0 0 0 1px rgba(224,163,42,.4);}
+.slot .ic{font-size:22px;filter:grayscale(.2);}
+.slot .qty{position:absolute;right:4px;bottom:2px;font-size:10px;color:var(--amber);}
+.slot .lb{position:absolute;left:0;right:0;bottom:0;font-size:7px;text-align:center;letter-spacing:.04em;color:#a9a291;
+  background:rgba(0,0,0,.6);padding:1px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.slot .tag-eq{position:absolute;left:3px;top:2px;font-size:7px;color:var(--term);letter-spacing:.08em;}
+.inv-side{flex:1;min-width:220px;border-left:1px solid rgba(216,208,189,.12);padding-left:20px;}
+#itemPreview{height:76px;display:flex;align-items:center;justify-content:center;font-size:44px;opacity:.9;}
+#itemDesc{font-size:11px;line-height:1.65;color:#9d9788;min-height:76px;letter-spacing:.03em;}
+.inv-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+.inv-actions button{background:rgba(20,22,26,.9);border:1px solid rgba(216,208,189,.2);color:#c2bbaa;
+  font-family:var(--mono);font-size:10px;letter-spacing:.16em;padding:7px 11px;cursor:pointer;}
+.inv-actions button:hover{background:var(--blood);border-color:var(--blood-lt);color:#fff;}
+.inv-actions button:disabled{opacity:.28;cursor:not-allowed;}
+.inv-foot{position:absolute;bottom:14px;display:flex;gap:20px;font-size:9px;color:#5b5750;letter-spacing:.14em;flex-wrap:wrap;justify-content:center;width:100%;}
+.inv-foot b{color:#9a9384;}
+.box-cols{display:flex;gap:26px;width:min(880px,94vw);margin-top:14px;flex-wrap:wrap;}
+.box-cols h3{font-size:9px;letter-spacing:.3em;color:#6f6a5e;font-weight:500;margin:0 0 8px;}
+
+/* live selection */
+#liveSel{position:absolute;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;}
+.ls-veil{position:absolute;inset:0;background:radial-gradient(ellipse at center, rgba(0,0,0,.28), rgba(0,0,0,.86));
+  backdrop-filter:blur(1.5px);animation:lsIn .18s ease-out;}
+@keyframes lsIn{from{opacity:0}to{opacity:1}}
+.ls-box{position:relative;width:min(520px,92vw);padding:0 0 18px;text-align:center;animation:lsPop .22s cubic-bezier(.2,1.5,.4,1);}
+@keyframes lsPop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+.ls-head{display:flex;align-items:center;gap:14px;background:linear-gradient(90deg,rgba(141,15,16,.92),rgba(141,15,16,.15));
+  padding:9px 16px;font-size:11px;letter-spacing:.34em;color:#fff;border-left:3px solid var(--blood-lt);}
+.ls-head span{flex:1;text-align:left;}
+#lsRing{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.24);
+  background:conic-gradient(var(--amber) 0deg, rgba(255,255,255,.08) 0deg);}
+.ls-prompt{font-size:13px;letter-spacing:.1em;color:#ded7c5;margin:16px 12px 14px;line-height:1.5;text-shadow:0 2px 8px #000;}
+.ls-options{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;}
+.ls-opt{background:rgba(10,11,14,.9);border:1px solid rgba(216,208,189,.3);color:#ddd6c4;font-family:var(--mono);
+  font-size:12px;letter-spacing:.18em;padding:12px 22px;cursor:pointer;min-width:150px;position:relative;transition:.1s;}
+.ls-opt:hover,.ls-opt.sel{background:var(--amber);color:#0a0a0a;border-color:#fff2c9;}
+.ls-opt small{display:block;font-size:8px;letter-spacing:.1em;opacity:.6;margin-top:4px;}
+
+/* modal */
+#modal{background:rgba(0,0,0,.86);z-index:50;}
+.modal-box{width:min(520px,92vw);border:1px solid rgba(216,208,189,.24);background:rgba(8,9,12,.96);padding:22px;}
+.modal-box h2{margin:0 0 12px;font-size:12px;letter-spacing:.34em;color:var(--amber);font-weight:500;}
+#modalBody{font-size:12px;line-height:1.8;color:#a9a291;letter-spacing:.04em;}
+#modalActions{display:flex;gap:8px;margin-top:18px;flex-wrap:wrap;}
+#modalActions button{background:rgba(20,22,26,.95);border:1px solid rgba(216,208,189,.24);color:#cdc6b4;
+  font-family:var(--mono);font-size:10px;letter-spacing:.2em;padding:9px 14px;cursor:pointer;flex:1;min-width:100px;}
+#modalActions button:hover{background:var(--blood);border-color:var(--blood-lt);color:#fff;}
+
+/* debug */
+#debugPanel{position:absolute;right:0;top:0;bottom:0;width:264px;z-index:70;background:rgba(6,8,10,.95);
+  border-left:1px solid rgba(125,250,176,.28);font-size:10px;overflow-y:auto;color:#8fd8aa;}
+.dbg-head{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;letter-spacing:.3em;
+  background:rgba(125,250,176,.1);border-bottom:1px solid rgba(125,250,176,.2);color:var(--term);}
+.dbg-head button{background:none;border:none;color:var(--term);font-size:15px;cursor:pointer;}
+#dbgBody{padding:8px 10px;display:flex;flex-direction:column;gap:9px;}
+.dbg-sec{border-top:1px dashed rgba(125,250,176,.18);padding-top:7px;letter-spacing:.18em;color:#5f9d74;}
+#dbgBody button{background:rgba(125,250,176,.07);border:1px solid rgba(125,250,176,.24);color:#a8e8c2;
+  font-family:var(--mono);font-size:9px;letter-spacing:.1em;padding:5px 6px;cursor:pointer;text-align:left;}
+#dbgBody button:hover{background:rgba(125,250,176,.2);}
+.dbg-row{display:flex;gap:5px;flex-wrap:wrap;}
+.dbg-row button{flex:1;min-width:62px;}
+.dbg-label{display:flex;justify-content:space-between;color:#6fae85;margin-bottom:2px;}
+#toast{position:absolute;left:50%;bottom:12%;transform:translate(-50%,10px);z-index:80;background:rgba(0,0,0,.85);
+  border-left:2px solid var(--amber);padding:7px 14px;font-size:10px;letter-spacing:.16em;color:#ded7c5;
+  opacity:0;transition:.25s;pointer-events:none;white-space:nowrap;max-width:90vw;overflow:hidden;text-overflow:ellipsis;}
+#toast.on{opacity:1;transform:translate(-50%,0);}
+
+@media (max-width:760px){
+  .inv-grid{grid-template-columns:repeat(5,56px);grid-auto-rows:56px;}
+  .inv-grid.compact{grid-template-columns:repeat(4,46px);grid-auto-rows:46px;}
+  .inv-main{gap:12px;}
+  .inv-side{padding-left:12px;min-width:160px;}
+  #debugPanel{width:210px;}
+}
+
+/* ============================================================
+   R.P.D. additions — scenario select, route HUD, zapping
+   ============================================================ */
+
+#routeHud {
+  margin-top: 5px;
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  color: #7dfab0;
+  text-shadow: 0 0 8px rgba(0,0,0,.9);
+}
+
+.title-zap {
+  position: absolute;
+  bottom: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  letter-spacing: 0.4em;
+  color: #6f6a5e;
+  opacity: .8;
+}
+
+/* ---- character / scenario picker ---- */
+.pick-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.pick-card {
+  all: unset;
+  cursor: pointer;
+  display: block;
+  padding: 12px 13px;
+  background: linear-gradient(160deg, rgba(30,26,22,.92), rgba(14,12,10,.95));
+  border: 1px solid rgba(216,208,189,.16);
+  border-left-width: 3px;
+  text-align: left;
+  transition: background .12s, border-color .12s, transform .12s;
+}
+.pick-card:hover:not(:disabled) {
+  background: linear-gradient(160deg, rgba(52,44,34,.95), rgba(22,18,14,.96));
+  border-color: rgba(224,163,42,.5);
+  transform: translateY(-1px);
+}
+.pick-card:disabled { cursor: not-allowed; }
+.pick-card:focus-visible { outline: 1px solid rgba(224,163,42,.75); outline-offset: 2px; }
+/* the whole card is clickable, so say so */
+.pick-card:not(:disabled):active { transform: translateY(0) scale(.994); background: rgba(52,44,34,.98); }
+
+.pick-name {
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  color: #d8d0bd;
+  margin-bottom: 2px;
+}
+.pick-role {
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: #8d8779;
+  margin-bottom: 7px;
+}
+.pick-desc {
+  font-size: 10px;
+  line-height: 1.65;
+  color: #a9a291;
+  margin-bottom: 8px;
+}
+.pick-meta {
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+  color: #6f6a5e;
+  border-top: 1px solid rgba(216,208,189,.1);
+  padding-top: 6px;
+}
+
+/* wider modal for the picker */
+#modal .modal-box { max-width: 620px; }
+#modalTitle { letter-spacing: 0.2em; }
+
+/* ---- zapping pulse on the title button ---- */
+#title .title-menu button[data-act="zap"]:not(:disabled) {
+  border-color: rgba(224,163,42,.5);
+  color: #e0a32a;
+  animation: zapPulse 2.6s ease-in-out infinite;
+}
+@keyframes zapPulse {
+  0%, 100% { box-shadow: 0 0 0 rgba(224,163,42,0); }
+  50% { box-shadow: 0 0 14px rgba(224,163,42,.28); }
+}
+
+/* ---- item box zap note ---- */
+#boxZapNote { color: #6fae85; font-size: 9px; }
+
+
+/* ============================================================
+   3D door transition — a locked-off camera in a hallway
+   ============================================================ */
+#doorScene {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: #000;
+  overflow: hidden;
+}
+#doorScene.hidden { display: none; }
+#doorCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+}
+.door-label {
+  position: absolute;
+  bottom: 56px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  letter-spacing: .34em;
+  color: #8d8779;
+  text-transform: uppercase;
+  white-space: nowrap;
+  text-shadow: 0 0 14px rgba(0,0,0,.95), 0 0 30px rgba(0,0,0,.9);
+  transition: opacity .2s;
+}
+.door-label:empty { opacity: 0; }
+#doorScene.door-locked .door-label { color: #d2312c; }
+
+/* ============================================================
+   Grab / bite prompt
+   ============================================================ */
+#grabPrompt {
+  position: absolute;
+  left: 50%; bottom: 132px;
+  transform: translateX(-50%);
+  width: 340px;
+  padding: 10px 14px 12px;
+  text-align: center;
+  z-index: 44;
+  background: rgba(8,4,4,.82);
+  border: 1px solid rgba(210,49,44,.45);
+  box-shadow: 0 0 26px rgba(140,10,10,.35), inset 0 0 30px rgba(0,0,0,.7);
+  animation: grabJitter .16s steps(2) infinite;
+}
+#grabPrompt.hidden { display: none; }
+@keyframes grabJitter {
+  0% { transform: translateX(-50%) translateY(0); }
+  100% { transform: translateX(-50%) translateY(-1px); }
+}
+.grab-text {
+  font-size: 15px; letter-spacing: .34em; color: #ff5a48;
+  text-shadow: 0 0 14px rgba(210,49,44,.75); margin-bottom: 8px;
+  font-weight: bold;
+}
+.grab-bar {
+  height: 9px; background: rgba(0,0,0,.85);
+  border: 1px solid rgba(210,49,44,.65);
+}
+.grab-fill {
+  display: block; height: 100%; width: 0%;
+  background: linear-gradient(90deg, #8d0f10, #e04a2a);
+  transition: width .07s linear;
+}
+.grab-hint {
+  margin-top: 7px; font-size: 10px; letter-spacing: .2em; color: #e8dcc4;
+}
+
+/* ============================================================
+   Status pulse meter (replaces the flat health bar)
+   ============================================================ */
+#pulseWrap {
+  position: relative;
+  width: 158px;
+  margin-top: 4px;
+}
+#pulse {
+  display: block;
+  width: 158px;
+  height: 30px;
+  filter: drop-shadow(0 0 5px rgba(125,250,176,.4));
+}
+#pulse.stop { filter: drop-shadow(0 0 4px rgba(210,49,44,.5)); }
+#pulse.warn { filter: drop-shadow(0 0 4px rgba(232,207,74,.45)); }
+#pulseMeta {
+  position: absolute;
+  right: 0; top: -20px;
+  font-size: 8px;
+  letter-spacing: .1em;
+  color: #6f8a78;
+  display: flex; gap: 3px;
+  align-items: baseline;
+}
+#pulseBpm { color: #9fdcb6; font-size: 9px; }
+
+/* ============================================================
+   DEATH CARD — bottom centre, and see-through so the room keeps
+   playing behind it. Dying should not black out the screen: you
+   are supposed to watch the body on the floor.
+   ============================================================ */
+#modal.death-card {
+  background: transparent;
+  /* column flex: align-items is the horizontal axis here, justify-content the
+     vertical. Getting these the wrong way round is what put the card off to the
+     right and floated it up the screen. */
+  display: flex;
+  flex-direction: column;
+  align-items: center;           /* horizontally centred */
+  justify-content: flex-end;     /* pinned to the bottom */
+  padding-bottom: 5vh;
+  pointer-events: none;          /* clicks pass through to the canvas */
+}
+#modal.death-card .modal-box {
+  pointer-events: auto;          /* but the card itself is clickable */
+  width: min(520px, 92vw);
+  margin: 0 auto;
+  flex: 0 0 auto;
+  background: rgba(8, 9, 12, 0.42);
+  border: 1px solid rgba(216, 208, 189, 0.18);
+  backdrop-filter: blur(1.5px);
+  padding: 16px 18px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.55);
+}
+#modal.death-card h2 {
+  font-size: 11px;
+  letter-spacing: 0.34em;
+  margin: 0 0 8px;
+}
+#modal.death-card #modalBody {
+  font-size: 11px;
+  line-height: 1.7;
+}
+#modal.death-card #modalActions {
+  margin-top: 12px;
+  justify-content: center;
+}
+#modal.death-card #modalActions button {
+  background: rgba(20, 22, 26, 0.55);
+  min-width: 140px;
+}

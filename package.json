@@ -1,0 +1,14 @@
+{
+  "name": "rpd-darkfall",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "RACCOON: DARKFALL - a PS1-style fixed-camera survival horror game set in the R.P.D. police station",
+  "scripts": {
+    "start": "node server.js 5174",
+    "dev": "node server.js 5174"
+  },
+  "dependencies": {
+    "three": "^0.160.1"
+  }
+}

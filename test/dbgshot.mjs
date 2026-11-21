@@ -1,0 +1,11 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ args: ['--no-sandbox','--use-gl=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage'] });
+const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+await page.goto('http://localhost:5174/?auto=1', { waitUntil: 'load' });
+await page.waitForTimeout(2300);
+await page.evaluate(() => { window.game.debug.show(); });
+await page.waitForTimeout(400);
+await page.evaluate(() => { document.getElementById('dbgBody').scrollTop = 700; });
+await page.waitForTimeout(300);
+await page.screenshot({ path: 'docs/shot-debug.png' });
+await browser.close();
