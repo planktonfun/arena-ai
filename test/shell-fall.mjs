@@ -22,6 +22,10 @@ const p = Object.create(PlayerController.prototype);
 Object.assign(p, { state: 'dead', deadTimer: 0, turning: false, rig: rig(), game, updateDeathPause() {} });
 p.animate(0.69); assert.equal(falls, 0);
 p.animate(0.02); p.animate(0.01); assert.equal(falls, 1);
+p.deadTimer = 1.5; p._deadClamped = true; game.enemies = [];
+p.animate(0); const restingArm = p.rig.armL.rotation.x;
+game.enemies = [{ alive: true, feedingPlayer: true }];
+p.animate(0); assert.ok(p.rig.armL.rotation.x < restingArm, 'feeding makes the prone body twitch');
 
 const e = Object.create(Enemy.prototype);
 const model = rig(); model.legL.userData.shin = new THREE.Group(); model.legR.userData.shin = new THREE.Group();

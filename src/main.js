@@ -22,7 +22,7 @@ async function boot() {
 
   // first user gesture unlocks the AudioContext (must not block boot)
   const unlock = () => {
-    audio.init().then(() => audio.setVolume(0.8)).catch(() => {});
+    audio.init().then(() => { audio.setVolume(0.8); if (game.ui.titleOpen && !game.ui._startingSurvivor) audio.startTitleMusic(); }).catch(() => {});
     window.removeEventListener('pointerdown', unlock);
     window.removeEventListener('keydown', unlock);
   };
@@ -58,7 +58,16 @@ async function boot() {
     if (list[idx % list.length]) list[idx % list.length].classList.add('sel');
   };
   window.addEventListener('keydown', (e) => {
-    if (!game.ui.titleOpen) return;
+    if (!game.ui.titleOpen || game.ui._startingSurvivor) return;
+    if (game.ui._survivorPicking && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) {
+      e.preventDefault();
+      const buttons = Array.from(game.ui.el.modalActions.querySelectorAll('button'));
+      const current = buttons.indexOf(document.activeElement);
+      const step = e.code === 'ArrowLeft' || e.code === 'ArrowUp' ? -1 : 1;
+      buttons[(current + step + buttons.length) % buttons.length]?.focus();
+      audio.uiMove();
+      return;
+    }
     // A modal (survivor / route picker) owns the keyboard while it is open.
     // Without this, Enter re-clicked NEW GAME and dumped you back to the
     // survivor list the instant you confirmed a scenario.

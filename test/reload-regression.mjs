@@ -31,4 +31,26 @@ p.update(0.1, { isDown: () => true, take: () => true, wasPressed: () => true }, 
 assert.equal(animations, 1); assert.equal(p.reloadState, 1); assert.equal(p.clip, 0);
 p._finishReload();
 assert.equal(p.clip, 8); assert.equal(reserve, 8);
+// Holding an empty trigger produces one click; releasing and pressing again
+// produces another, without changing loaded continuous-fire behaviour.
+let clicks = 0, toasts = 0;
+reserve = 0; p.clip = 0; p.fireCooldown = 0; p.aiming = true; p.state = 'aim';
+p.game.audio.dryFire = () => { clicks++; };
+p.game.toast = () => { toasts++; };
+p.game.uiBlocking = () => false;
+p.rig.spot = { intensity: 0 };
+p.updateAimTarget = () => {};
+p.animate = () => {};
+p.applyTransform = () => {};
+const input = { pressed: true, held: true,
+  isDown: action => action === 'aim' || (action === 'fire' && input.held),
+  wasPressed: action => action === 'fire' && input.pressed,
+  take: () => false, tankAxis: () => ({ f: 0, t: 0 }) };
+p.update(0.016, input, {});
+input.pressed = false;
+for (let i = 0; i < 30; i++) p.update(0.016, input, {});
+assert.equal(clicks, 1); assert.equal(toasts, 1);
+input.held = false; p.update(0.016, input, {});
+input.held = true; input.pressed = true; p.update(0.016, input, {});
+assert.equal(clicks, 2); assert.equal(toasts, 2);
 console.log('Reload regression tests passed');

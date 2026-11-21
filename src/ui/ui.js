@@ -355,6 +355,8 @@ export class UI {
   showTitle(show = true) {
     this.titleOpen = show;
     this.el.title.classList.toggle('hidden', !show);
+    if (show && this.game.audio.ready && !this._startingSurvivor) this.game.audio.startTitleMusic();
+    if (!show) this.game.audio.stopTitleMusic();
     if (show) {
       const loadBtn = this.el.title.querySelector('button[data-act="load"]');
       if (loadBtn) loadBtn.disabled = Object.keys(SaveSystem.all()).length === 0;
@@ -369,50 +371,31 @@ export class UI {
 
   /* ---------------- scenario select ---------------- */
   async showScenarioSelect(game) {
-    const meta = SaveSystem.meta();
-    const zap = SaveSystem.readZap();
-
-    const charCards = Object.values(CHARACTERS).map((c) => {
-      const aDone = !!meta.clears?.[`${c.id}_a`];
-      const bDone = !!meta.clears?.[`${c.id}_b`];
-      return `
-      <button class="pick-card" data-char="${c.id}" style="border-color:${'#' + c.color.toString(16).padStart(6, '0')}">
-        <div class="pick-name">${c.name}</div>
-        <div class="pick-role">${c.role}</div>
-        <div class="pick-desc">${c.desc}</div>
-        <div class="pick-meta">
-          HP ${c.hp} · ${aDone ? '<span style="color:#7dfab0">A CLEARED</span>' : '<span style="color:#6f6a5e">A NEW</span>'}
-          · ${bDone ? '<span style="color:#d2312c">B CLEARED</span>' : '<span style="color:#6f6a5e">B LOCKED</span>'}
-        </div>
-      </button>`;
-    }).join('');
-
-    const body = `
-      <div class="pick-grid">${charCards}</div>
-      ${zap ? `<div style="margin-top:14px;padding:10px;border-left:2px solid #e0a32a;background:rgba(224,163,42,.07);font-size:10px;color:#a89a72;line-height:1.7">
-        <b style="color:#e0a32a">A ROUTE IS WAITING</b><br>
-        ${CHARACTERS[zap.from.character].name} cleared ${SCENARIOS[zap.from.scenario].label}.
-        Open the other route to inherit the doors, switches and emptied containers.
-      </div>` : ''}
-    `;
-
-    const pending = this.modal('SELECT YOUR SURVIVOR', body, [
-      { label: 'LEON', value: 'leon' },
-      { label: 'CLAIRE', value: 'claire' },
-      { label: 'CANCEL', value: null },
-    ]);
-    // modal() has now populated the body — the big cards are the obvious click
-    // target, so wire them as real buttons (they used to be decorative)
-    this.el.modalBody.querySelectorAll('.pick-card[data-char]').forEach((card) => {
-      card.onclick = () => {
-        this.game.audio.uiSelect();
-        this.closeModal(card.dataset.char);
-      };
-    });
+    if (this._startingSurvivor) return;
+    this._survivorPicking = true;
+    const pending = this.modal('SELECT YOUR SURVIVOR',
+      '<p class="survivor-prompt">Choose who will enter the station.</p>', [
+        { label: 'LEON', value: 'leon' },
+        { label: 'CLAIRE', value: 'claire' },
+      ]);
+    // Escape cancels instead of implicitly selecting the first survivor.
+    this._firstActionValue = null;
+    this.el.modalActions.classList.add('survivor-actions');
+    this.el.modalActions.querySelector('button')?.focus();
     const choice = await pending;
-    if (!choice) return;
-    this._chosenChar = choice;
-    this.showScenarioPick(game, choice);
+    this.el.modalActions.classList.remove('survivor-actions');
+    this._survivorPicking = false;
+    if (choice !== 'leon' && choice !== 'claire') return;
+    this._startingSurvivor = true;
+    this.el.title.classList.add('starting');
+    try {
+      this.toast('ENTERING THE STATION…', 5000);
+      await game.audio.playSurvivorIntro();
+      await this.beginRun(game, choice, 'a', 'standard');
+    } finally {
+      this._startingSurvivor = false;
+      this.el.title.classList.remove('starting');
+    }
   }
 
   showScenarioPick(game, charId) {

@@ -87,6 +87,7 @@ export class PlayerController {
     this.clips = { knife: Infinity, handgun: 0, shotgun: 0, magnum: 0, grenade: 0 };
     this.ammoType = null;        // active ammo pool currently loaded ('handgun' etc.)
     this.fireCooldown = 0;
+    this.knifeSwing = null;
     this.aiming = false;
     this.aimTarget = null;
     this.reloadState = 0;
@@ -137,6 +138,7 @@ export class PlayerController {
   equipWeapon(weaponId, ammoType = null) {
     if (!WEAPONS[weaponId]) return;
     this.weaponId = weaponId;
+    this.cancelKnifeSwing();
     if (ammoType) this.ammoType = ammoType;
     if (!this.ammoType || !WEAPONS[weaponId].ammo?.includes(this.ammoType)) {
       this.ammoType = WEAPONS[weaponId].ammo?.[0] ?? null;
@@ -172,7 +174,7 @@ export class PlayerController {
     if (this.dodgeCooldown > 0) this.dodgeCooldown -= dt;
     if (this.invuln > 0) this.invuln -= dt;
     if (this.hurtTimer > 0) this.hurtTimer -= dt;
-    if (this.muzzleTimer > 0) { this.muzzleTimer -= dt; if (this.muzzleTimer <= 0) this.rig.gun.visible = this.aiming; }
+    if (this.muzzleTimer > 0) { this.muzzleTimer -= dt; if (this.muzzleTimer <= 0) this.rig.gun.visible = this.aiming && this.weapon.kind !== 'melee'; }
     if (this.chargeCooldown > 0) this.chargeCooldown -= dt;
     this.recoil = damp(this.recoil, 0, 9, dt);
 
@@ -196,7 +198,11 @@ export class PlayerController {
     if (this.state === PlayerState.DEAD) { this.animate(dt, 0); return; }
 
     /* -------- grabbed by a zombie: mash to break free -------- */
-    if (this.grabbedBy) { this.updateGrab(dt, input); this.animate(dt, 0); return; }
+    if (this.grabbedBy) { this.cancelKnifeSwing(); this.updateGrab(dt, input); this.animate(dt, 0); return; }
+    if (this.knifeSwing) {
+      if (this.state === PlayerState.HURT || this.state === PlayerState.DODGE || this.state === PlayerState.QUICKTURN) this.cancelKnifeSwing();
+      else this.updateKnifeSwing(dt);
+    }
     if (this.shoveTimer > 0) { this.shoveTimer -= dt; }
 
     // reload handling — the animation owns the arms and the gun while it runs
@@ -241,7 +247,8 @@ export class PlayerController {
     const wantAim = input.isDown('aim') && this.alive;
     const startingAim = wantAim && !this.aiming;
     this.aiming = wantAim && this.state !== PlayerState.DODGE;
-    this.rig.gun.visible = this.aiming;
+    this.rig.gun.visible = this.aiming && this.weapon.kind !== 'melee';
+    if (this.rig.knife) this.rig.knife.visible = this.weapon.kind === 'melee' && (this.aiming || !!this.knifeSwing);
     if (startingAim && this.aiming) this.acquireAimTarget();
     this.rig.spot.intensity = damp(this.rig.spot.intensity, this.aiming ? 1.4 : 0.0, 8, dt);
 
@@ -263,13 +270,16 @@ export class PlayerController {
     const firePressed = input.wasPressed('fire');
     const fireHeld = input.isDown('fire');
     if (this.aiming) {
-      if (firePressed || fireHeld) this.tryFire();
+      // Continuous fire is fine while loaded, but an empty weapon clicks only
+      // on a new press, not once per frame while the trigger is held.
+      if (firePressed || (fireHeld && (this.weapon.kind === 'melee' || this.clip > 0))) this.tryFire();
       input.take('fire');       // consume so it can't double-fire elsewhere
     } else if (firePressed) {
       // firing without aiming = quick ready + shot (feels responsive)
       input.take('fire');
       this.aiming = true;
-      this.rig.gun.visible = true;
+      this.rig.gun.visible = this.weapon.kind !== 'melee';
+      if (this.rig.knife) this.rig.knife.visible = this.weapon.kind === 'melee';
       this.acquireAimTarget();
       this.tryFire();
     }
@@ -434,6 +444,7 @@ export class PlayerController {
   /** called by a zombie when its lunge connects */
   beGrabbed(enemy) {
     if (!this.alive || this.grabbedBy || this.dodgeActive) return false;
+    this.cancelKnifeSwing();
     this.grabbedBy = enemy;
     this.state = PlayerState.GRABBED;
     this.grabTimer = 0;
@@ -678,10 +689,10 @@ export class PlayerController {
     if (w.kind === 'melee') {
       this.fireCooldown = w.rate;
       game.audio.gunshot('knife');
-      this.muzzleTimer = 0.05; this.rig.gun.visible = false;
-      this.recoil = 0.5;
+      this.knifeSwing = { elapsed: 0, duration: w.rate, hit: false };
+      this.rig.gun.visible = false;
+      if (this.rig.knife) this.rig.knife.visible = true;
       game.camera.addShake(0.12);
-      this._meleeHit(w);
       return;
     }
 
@@ -757,6 +768,22 @@ export class PlayerController {
 
     if (this.clip <= 0) this.startReload();
     game.refreshHUD();
+  }
+
+  cancelKnifeSwing() {
+    this.knifeSwing = null;
+    if (this.rig?.knife) this.rig.knife.visible = false;
+  }
+
+  updateKnifeSwing(dt) {
+    const swing = this.knifeSwing;
+    if (!swing) return;
+    swing.elapsed += dt;
+    if (!swing.hit && swing.elapsed >= swing.duration * 0.42) {
+      swing.hit = true;
+      this._meleeHit(this.weapon);
+    }
+    if (swing.elapsed >= swing.duration) this.knifeSwing = null;
   }
 
   _meleeHit(w) {
@@ -991,6 +1018,7 @@ export class PlayerController {
       this.game.audio.ouch(amount > 18 ? 'big' : 'hit', who);
     }
     if (!opts.noStagger) {
+      this.cancelKnifeSwing();
       this.hurtTimer = amount > 18 ? 0.55 : 0.3;
       this.state = PlayerState.HURT;
       this.game.camera.fovKick = amount > 18 ? 6 : 2.5;
@@ -1006,6 +1034,7 @@ export class PlayerController {
 
   die() {
     this.game.audio.ouch('death', this.game.voiceWho);
+    this.cancelKnifeSwing();
     this.state = PlayerState.DEAD;
     this.deadTimer = 0;
     this._fallSoundPlayed = false;
@@ -1243,6 +1272,15 @@ export class PlayerController {
       r.legL.rotation.x = -0.06 * (1 - e);
       r.legR.rotation.x = -0.06 * (1 - e);
       r.head.rotation.x = e * 0.40;
+      // Feeding jolts the otherwise-prone body in irregular, brief spasms.
+      if (t >= 1 && this.game.enemies?.some(enemy => enemy.alive && enemy.feedingPlayer)) {
+        const jolt = Math.pow(Math.max(0, Math.sin(this.deadTimer * 7.1) * Math.cos(this.deadTimer * 2.3)), 5);
+        r.rig.rotation.z += jolt * 0.075;
+        r.armL.rotation.x -= jolt * 0.24;
+        r.armR.rotation.x += jolt * 0.18;
+        r.legL.rotation.x += jolt * 0.10;
+        r.head.rotation.x += jolt * 0.12;
+      }
       /* Ground clamp. The body is built from boxes of different sizes and the
          prone pose can put ANY of them below the floor — chasing individual
          magic offsets is how the zombie corpse ended up buried three times.
@@ -1312,6 +1350,28 @@ export class PlayerController {
       return;
     }
 
+    if (this.knifeSwing && this.weapon.kind === 'melee') {
+      // Draw back, slash across the front, and recover into the ready pose.
+      const t = clamp(this.knifeSwing.elapsed / this.knifeSwing.duration, 0, 1);
+      const slash = t < 0.3 ? -0.75 * smoothstep(t / 0.3)
+        : t < 0.68 ? -0.75 + 2.0 * smoothstep((t - 0.3) / 0.38)
+        : 1.25 * (1 - smoothstep((t - 0.68) / 0.32));
+      r.armR.rotation.x = -1.25 - Math.sin(t * Math.PI) * 0.35;
+      r.armR.rotation.y = slash;
+      r.armR.rotation.z = 0.12 + slash * 0.28;
+      r.armR.userData.fore.rotation.x = -0.45;
+      r.armL.rotation.x = -0.65;
+      r.armL.rotation.z = -0.25;
+      r.rig.rotation.y = -slash * 0.22;
+      r.rig.rotation.x = 0.08 + Math.sin(t * Math.PI) * 0.12;
+      r.rig.position.y = -0.03;
+      r.legL.rotation.x = 0.18; r.legR.rotation.x = -0.18;
+      this.applyTransform();
+      return;
+    }
+
+    r.armR.rotation.y = damp(r.armR.rotation.y, 0, 12, dt);
+    r.rig.rotation.y = damp(r.rig.rotation.y, 0, 12, dt);
     // reset transforms
     r.rig.rotation.z = damp(r.rig.rotation.z, 0, 10, dt);
     r.rig.rotation.x = damp(r.rig.rotation.x, 0, 10, dt);

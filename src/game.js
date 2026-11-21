@@ -119,6 +119,15 @@ export class Game {
         return true;
       }
       if (!this.ui.modalOpen) return false;
+      if (this.ui._survivorPicking && action === 'confirm') {
+        const button = document.activeElement;
+        if (button && this.ui.el.modalActions.contains(button)) {
+          ev?.preventDefault?.();
+          button.click();
+          this.input.pressed.clear();
+          return true;
+        }
+      }
       if (action === 'cancel' || action === 'interact' || action === 'confirm' || action === 'pause') {
         ev?.preventDefault?.();
         this.ui.cancelModal();
@@ -968,6 +977,7 @@ export class Game {
     this.transitioning = true;
     this.player.state = 'interact';
     this.player.aiming = false;
+    this.player.cancelKnifeSwing();
     this.player.rig.gun.visible = false;
     this.stats.doorsUsed++;
     this.audio.stopAmbience();
@@ -1504,6 +1514,7 @@ export class Game {
     p.deadTimer = 0;
     p._deadClamped = false;
     p.wanderTarget = null;
+    p.cancelKnifeSwing();
     p.rig.rig.rotation.set(0, 0, 0);
     p.rig.rig.position.set(0, 0, 0);
     p.rig.armL.rotation.set(0, 0, 0);
@@ -2148,7 +2159,7 @@ export class Game {
   _bindTitle() {
     document.getElementById('title')?.addEventListener('click', async (e) => {
       const b = e.target.closest('button[data-act]');
-      if (!b || b.disabled) return;
+      if (!b || b.disabled || this.ui._startingSurvivor) return;
       await this.audio.init();
       this.audio.uiSelect();
       this.onTitleAction(b.dataset.act);

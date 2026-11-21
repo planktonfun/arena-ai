@@ -18,6 +18,8 @@ const SAMPLE_FILES = {
     [`${who}Death`, `sounds/Voice, hurt effects/${who}-dies.mp3`],
     ...[1, 2, 3].map(n => [`${who}Hurt${n}`, `sounds/Voice, hurt effects/${who}-hurt-${n}.mp3`]),
   ])),
+  titleMusic: 'sounds/Background Music/intro-reading.mp3',
+  survivorIntro: 'sounds/Voice, hurt effects/CORE17 00002.mp3',
   ambientIndoor: 'sounds/Background Music/indoors.mp3',
   ambientHall: 'sounds/Background Music/indoors2.mp3',
 };
@@ -37,6 +39,7 @@ export class AudioEngine {
     this._sampleBytes = new Map();
     this._preloadPromise = null;
     this._ambienceGeneration = 0;
+    this._titleGeneration = 0;
   }
 
   async init() {
@@ -164,6 +167,49 @@ export class AudioEngine {
     source.connect(volume).connect(this.bus.music);
     source.start();
     this._roomSample = { source, volume };
+  }
+
+  async startTitleMusic() {
+    if (!this.ready || this._titleMusic) return;
+    const generation = ++this._titleGeneration;
+    const buffer = await this._loadSample('titleMusic');
+    if (!buffer || generation !== this._titleGeneration || this._titleMusic) return;
+    const source = this.ctx.createBufferSource();
+    const volume = this.ctx.createGain();
+    source.buffer = buffer;
+    source.loop = true;
+    volume.gain.value = 0.7;
+    source.connect(volume).connect(this.bus.music);
+    source.start();
+    this._titleMusic = { source, volume };
+  }
+
+  stopTitleMusic() {
+    this._titleGeneration++;
+    if (!this._titleMusic) return;
+    try { this._titleMusic.source.stop(); } catch (_) {}
+    this._titleMusic.source.disconnect();
+    this._titleMusic.volume.disconnect();
+    this._titleMusic = null;
+  }
+
+  async playSurvivorIntro() {
+    await this.prepare();
+    this.stopTitleMusic();
+    if (!this.ready) return;
+    const buffer = await this._loadSample('survivorIntro');
+    if (!buffer) return;
+    if (this.ctx.state === 'suspended') {
+      try { await this.ctx.resume(); } catch (_) { return; }
+      if (this.ctx.state === 'suspended') return;
+    }
+    await new Promise(resolve => {
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(this.bus.music);
+      source.onended = () => { source.disconnect(); resolve(); };
+      try { source.start(); } catch (_) { source.disconnect(); resolve(); }
+    });
   }
 
   _playSample(name, { bus = 'sfx', gain = 1, pan = 0 } = {}) {
