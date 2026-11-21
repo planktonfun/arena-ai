@@ -247,7 +247,7 @@ export function makePlayer(character = 'leon') {
   slide.position.set(0, 0.1, 0.1);
   gun.add(grip, slide);
   gun.position.set(0, -0.34, 0.1);
-  gun.rotation.x = -0.1;
+  gun.rotation.x = 1.45; // counter the raised arm so the barrel points forward
   const muzzle = new THREE.Object3D();
   muzzle.position.set(0, 0.1, 0.24);
   gun.add(muzzle);

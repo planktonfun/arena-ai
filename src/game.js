@@ -185,6 +185,7 @@ export class Game {
      RUN SETUP
      ========================================================== */
   startRun({ character = 'leon', scenario = 'a', difficulty = 'standard', carryover = true, fresh = true } = {}) {
+    this.blood.resetRooms();
     this.difficulty = DIFFICULTIES[difficulty] || DIFFICULTIES.standard;
     this.scenario = SaveSystem.newRunState({ character, scenario, diff: difficulty, carryover });
 
@@ -253,6 +254,7 @@ export class Game {
     this.scene.background = new THREE.Color(0x0a0806);
 
     this.state.roomId = roomId;
+    this.blood.enterRoom(roomId);
 
     // ---- player placement ----
     const sp = spawnId ? resolveSpawn(data, spawnId) : { ...data.spawn };
@@ -370,7 +372,7 @@ export class Game {
   }
 
   disposeRoom() {
-    this.blood?.clear();
+    if (this.zoneGroup) this.blood?.leaveRoom(this.state.roomId);
     for (const pr of this.projectiles || []) { if (pr.alive) { this.scene.remove(pr.mesh); disposeObject(pr.mesh); } }
     this.projectiles = [];
     for (const e of this.enemies) e.dispose();
@@ -1251,7 +1253,7 @@ export class Game {
     if (!p) return;
 
     /* ---- the horde eats the body ---- */
-    if (p.state === 'dead' && !p.hasTurned) this._convergeOnBody(dt, p);
+    if (p.state === 'dead' && !p.hasTurned && !p.turning) this._convergeOnBody(dt, p);
 
     for (const e of this.enemies || []) {
       if (!e.alive) { if (e.state === 'dead') e.updateDead(dt); continue; }
@@ -2032,6 +2034,7 @@ export class Game {
   async loadSave(slot) {
     const data = SaveSystem.read(slot);
     if (!data) { this.toast('No save in that slot.'); return; }
+    this.blood.resetRooms();
     this.difficulty = DIFFICULTIES[data.difficulty] || DIFFICULTIES.standard;
     this.scenario = ScenarioState.deserialize(data.scenario);
     this.takenItems = new Set(data.taken || []);
@@ -2054,6 +2057,13 @@ export class Game {
     this.player.weaponId = p.weaponId;
     this.player.clip = p.clip ?? 0;
     this.player.ammoType = p.ammoType;
+    // Older saves may contain a larger handgun magazine; keep the excess as reserve.
+    if (this.player.weaponId === 'handgun' && this.player.clip > WEAPONS.handgun.clip) {
+      const excess = this.player.clip - WEAPONS.handgun.clip;
+      const kind = p.ammoType === 'handgun_enh' ? 'handgun_enh' : 'handgun_ammo';
+      const leftover = this.inventory.add(kind, excess);
+      this.player.clip -= excess - (leftover || 0);
+    }
     this.player.stamina = p.stamina ?? 100;
 
     this.ui.showTitle(false);

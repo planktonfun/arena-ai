@@ -312,6 +312,7 @@ export class BloodSystem {
     this.beads = [];      // screen-space drips      { el, life }
     this.screen = null;
     this.maxPools = 70;
+    this.roomCache = new Map();
     /* the trail layer: cheap beads left by anything bleeding as it walks */
     this.trail = [];
     this.trailPool = [];
@@ -524,6 +525,36 @@ export class BloodSystem {
       b.el.style.transform = `translateY(${(1 - t) * 14}px)`;
       if (b.life <= 0) { b.el.remove(); this.beads.splice(i, 1); }
     }
+  }
+
+  // Keep room-local decals and in-flight droplets detached until revisited.
+  leaveRoom(roomId) {
+    for (const p of this.pools) this.game.scene.remove(p.mesh);
+    for (const m of this.trail) this.game.scene.remove(m);
+    for (const d of this.drops) this.game.scene.remove(d.mesh);
+    this.roomCache.set(roomId, { pools: this.pools, trail: this.trail, drops: this.drops });
+    this.pools = []; this.trail = []; this.drops = [];
+    this.clearBeads();
+  }
+
+  enterRoom(roomId) {
+    const saved = this.roomCache.get(roomId);
+    if (!saved) return;
+    this.roomCache.delete(roomId);
+    this.pools = saved.pools; this.trail = saved.trail; this.drops = saved.drops;
+    for (const p of this.pools) this.game.scene.add(p.mesh);
+    for (const m of this.trail) this.game.scene.add(m);
+    for (const d of this.drops) this.game.scene.add(d.mesh);
+  }
+
+  resetRooms() {
+    this.clear();
+    for (const saved of this.roomCache.values()) {
+      for (const p of saved.pools) { p.geo.dispose(); p.mat.dispose(); }
+      for (const m of saved.trail) { m.geometry.dispose(); m.material.dispose(); }
+      for (const d of saved.drops) { d.geo.dispose(); d.mat.dispose(); }
+    }
+    this.roomCache.clear();
   }
 
   clear() {
