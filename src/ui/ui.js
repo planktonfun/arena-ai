@@ -477,6 +477,8 @@ export class UI {
 
   async beginRun(game, charId, scenario, difficulty) {
     this.closeModal('start');
+    this.toast('PREPARING AUDIO…');
+    await game.audio.prepare();
     this.showTitle(false);
     game.startRun({ character: charId, scenario, difficulty, carryover: scenario === 'b' });
     await game.loadRoom('main_hall', null, {});
@@ -580,6 +582,8 @@ export class UI {
     actions.push({ label: 'CANCEL', value: null });
     const pick = await this.modal('CONTINUE', body, actions);
     if (pick) {
+      this.toast('PREPARING AUDIO…');
+      await game.audio.prepare();
       this.showTitle(false);
       await game.loadSave(pick);
     }
@@ -610,14 +614,19 @@ export class UI {
     if (c === 'res') { game.renderer.setResolutionScale(game.renderer.resScale < 0.5 ? 0.85 : 0.15); this.showOptions(game); }
   }
 
-  async bootProgress(steps) {
+  async bootProgress(steps, preload = Promise.resolve()) {
     const fill = $('bootFill');
     const hint = $('bootHint');
     for (let i = 0; i < steps.length; i++) {
       hint.textContent = steps[i] + '…';
-      fill.style.width = `${((i + 1) / steps.length) * 100}%`;
+      fill.style.width = `${((i + 1) / steps.length) * 80}%`;
       await new Promise((r) => setTimeout(r, 160 + Math.random() * 120));
     }
+    hint.textContent = 'PRELOADING AUDIO…';
+    fill.style.width = '90%';
+    await preload;
+    hint.textContent = 'READY';
+    fill.style.width = '100%';
     $('boot').classList.add('gone');
     setTimeout(() => $('boot')?.remove(), 700);
   }

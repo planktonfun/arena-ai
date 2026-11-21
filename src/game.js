@@ -368,7 +368,7 @@ export class Game {
   _shouldSpawnHere(entry, roomId) {
     if (!entry) return false;
     if (entry.removed) return false;
-    return entry.homeRoom === roomId || entry.lastRoom === roomId;
+    return (entry.lastRoom || entry.homeRoom) === roomId;
   }
 
   disposeRoom() {
@@ -417,6 +417,67 @@ export class Game {
     }
   }
 
+  _spawnRosterEnemy(key, entry) {
+    if (entry.arrival) {
+      const spot = this._arrivalPosition(entry.arrival, this.walk, this.player);
+      entry.x = spot.x; entry.z = spot.z;
+      entry.arrival = null;
+    }
+    const e = new Enemy(this, entry.type, entry.x, entry.z, entry.yaw ?? 0, {
+      variant: entry.variant, kind: entry.kind,
+    });
+    e.deathKey = key;
+    e.hp = entry.hp;
+    e.maxHp = entry.maxHp ?? e.maxHp;
+    e.aware = entry.aware;
+    if (entry.aware) e.makeFeast = false;
+    e.hasRisen = !!entry.hasRisen;
+
+    if (entry.downed) {
+      // it was on the floor when you left the room — it still is
+      e.enterDowned(entry.riseTimer ?? 3, { alive: entry.alive });
+      e.deadTime = entry.deadTime ?? 0;
+    } else if (!entry.alive) {
+      // a corpse that persists — settle it into the prone pose immediately
+      e.alive = false;
+      e.downed = false;
+      e.state = 'dead';
+      e.deadTime = Math.max(entry.deadTime ?? 0, 1.2);
+      e.riseAt = entry.riseAt ?? null;
+      // drive the death animation to its resting pose
+      for (let i = 0; i < 6; i++) e.updateDead(0.2);
+    } else if (entry.aware) {
+      e.state = 'chase';
+      e.targetYaw = e.yaw;
+    }
+
+    this.enemies.push(e);
+    this.scene.add(e.model.root);
+    return e;
+  }
+
+  _arrivalPosition(spawn, walk = null, player = null) {
+    // Spawn just inside the actual destination doorway, never at room origin.
+    const yaw = spawn.yaw ?? 0;
+    const candidates = [];
+    for (const forward of [0.25, 0.65, 1.05, 1.6, 2.2, 0]) {
+      for (const side of [0, 0.6, -0.6, 1.2, -1.2]) {
+        candidates.push({ x: spawn.x + Math.sin(yaw) * forward + Math.cos(yaw) * side,
+          z: spawn.z + Math.cos(yaw) * forward - Math.sin(yaw) * side });
+      }
+    }
+    return candidates.find(p => (!walk || walk.isWalkable(p.x, p.z, 0.35)) &&
+      (!player || Math.hypot(p.x - player.x, p.z - player.z) >= 1.1) &&
+      !(this.enemies || []).some(e => e.alive && Math.hypot(p.x - e.x, p.z - e.z) < 0.7)) ||
+      candidates.find(p => !walk || walk.isWalkable(p.x, p.z, 0.35)) || { x: spawn.x, z: spawn.z };
+  }
+
+  _doorPassable(door) {
+    if (!door.lock || door.unlocked) return true;
+    const { key, flag } = door.lock;
+    return (!key || !!this.inventory?.has(key)) && (!flag || !!this.scenario?.flags?.[flag]);
+  }
+
   spawnRoomEnemies(data) {
     const roomId = data.id;
 
@@ -433,37 +494,8 @@ export class Game {
       if (!isCorpseEntry && this.enemiesDead.has(key)) continue;
       if (isCorpseEntry && entry.removed) continue;
 
-      const e = new Enemy(this, entry.type, entry.x, entry.z, entry.yaw ?? 0, {
-        variant: entry.variant, kind: entry.kind,
-      });
-      e.deathKey = key;
-      e.hp = entry.hp;
-      e.maxHp = entry.maxHp ?? e.maxHp;
-      e.aware = entry.aware;
-      e.hasRisen = !!entry.hasRisen;
-
-      if (entry.downed) {
-        // it was on the floor when you left the room — it still is
-        e.enterDowned(entry.riseTimer ?? 3, { alive: entry.alive });
-        e.deadTime = entry.deadTime ?? 0;
-      } else if (!entry.alive) {
-        // a corpse that persists — settle it into the prone pose immediately
-        e.alive = false;
-        e.downed = false;
-        e.state = 'dead';
-        e.deadTime = Math.max(entry.deadTime ?? 0, 1.2);
-        e.riseAt = entry.riseAt ?? null;
-        // drive the death animation to its resting pose
-        for (let i = 0; i < 6; i++) e.updateDead(0.2);
-      } else if (entry.aware) {
-        e.state = 'chase';
-        e.targetYaw = e.yaw;
-      }
-
-      this.enemies.push(e);
-      this.scene.add(e.model.root);
+      this._spawnRosterEnemy(key, entry);
       restored.add(key);
-      // it followed you here; it does not follow you forever
       if (entry.lastRoom === roomId) entry.homeRoom = roomId;
     }
 
@@ -562,6 +594,7 @@ export class Game {
       if (!entry.alive && entry.riseAt != null) {
         if (entry.offscreenClock < entry.riseAt + 2.4) continue;
         entry.alive = true;
+        entry.downed = false;
         entry.aware = false;
         entry.hasRisen = true;
         entry.riseAt = null;
@@ -570,7 +603,7 @@ export class Game {
         entry.offscreenClock = 0;
       }
 
-      if (!entry.alive) continue;
+      if (!entry.alive || entry.downed || entry.type !== 'zombie') continue;
 
       /* ---- a living zombie wanders, and eventually goes through a door ---- */
       if (entry.wanderAt == null) entry.wanderAt = 3 + Math.random() * 10;
@@ -580,7 +613,7 @@ export class Game {
       if (!from) { entry.removed = true; continue; }
 
       const exits = this._doorsOfRoom(entry.lastRoom)
-        .filter((d) => d.to?.room && rooms[d.to.room]);
+        .filter((d) => d.to?.room && rooms[d.to.room] && this._doorPassable(d));
       if (!exits.length) {
         // nowhere to go from here: it mills about in place
         entry.offscreenClock = 0;
@@ -594,13 +627,10 @@ export class Game {
       const pool = (away.length && Math.random() < 0.8) ? away : exits;
       const door = pool[Math.floor(Math.random() * pool.length)];
 
-      // step through, and place it inside the destination near that door
-      const dest = rooms[door.to.room];
-      const ds = dest.spawn || { x: 0, z: 0 };
-      const t = 0.35 + Math.random() * 0.3;
-      entry.x = door.x + (ds.x - door.x) * t + (Math.random() - 0.5) * 1.2;
-      entry.z = door.z + (ds.z - door.z) * t + (Math.random() - 0.5) * 1.2;
-      entry.yaw = Math.atan2(ds.x - door.x, ds.z - door.z);
+      // Door coordinates belong to the old room; use the destination spawn.
+      const ds = resolveSpawn(rooms[door.to.room], door.to.spawn);
+      entry.x = ds.x; entry.z = ds.z; entry.yaw = ds.yaw ?? 0;
+      entry.arrival = { ...ds };
       entry.lastRoom = door.to.room;
       entry.homeRoom = entry.homeRoom || door.to.room;
       entry.offscreenClock = 0;
@@ -609,7 +639,8 @@ export class Game {
 
       // if it just walked into the room YOU are in, you hear it happen
       if (door.to.room === here) {
-        const pan = Math.max(-1, Math.min(1, (door.x - this.player.x) * 0.06));
+        if (!this.enemies.some(e => e.deathKey === key)) this._spawnRosterEnemy(key, entry);
+        const pan = Math.max(-1, Math.min(1, (entry.x - this.player.x) * 0.06));
         this.audio.doorCreak(pan, 0.9);
         this.audio.creatureFall(pan);
         this.toast('A door opens behind you.');
@@ -647,8 +678,8 @@ export class Game {
    * what makes a door a tactical decision instead of a free reset. They are
    * given a short head start penalty so they do not arrive on top of you.
    */
-  followPlayerThroughDoor(fromRoom, toRoom, spawnId) {
-    const door = this.doorTo(toRoom);
+  followPlayerThroughDoor(fromRoom, toRoom, spawnId, usedDoor = null) {
+    const door = usedDoor || this.doorTo(toRoom);
     if (!door) return 0;
     const spawn = { x: door.x, z: door.z };
     let followers = 0;
@@ -662,19 +693,15 @@ export class Game {
       if (d > 7) continue;                       // too far back to have seen which way you went
       if (!e.deathKey) continue;
 
-      // put it a couple of metres inside the arrival room, staggered so they
-      // do not arrive in a single stack
       followers++;
-      const ang = Math.random() * Math.PI * 2;
-      const rad = 2.2 + followers * 0.9;
-      const ring = { x: Math.sin(ang) * rad, z: Math.cos(ang) * rad };
+      const destination = resolveSpawn(this.rooms[toRoom], spawnId);
       this.roster.set(e.deathKey, {
         type: e.type, kind: e.bossKind, variant: e.opts?.variant,
-        x: ring.x, z: ring.z, yaw: e.yaw,
+        x: destination.x, z: destination.z, yaw: destination.yaw ?? e.yaw,
+        arrival: { ...destination },
         hp: e.hp, maxHp: e.maxHp,
         alive: true, downed: false, aware: true, state: 'chase',
         hasRisen: e.hasRisen,
-        // it follows one room and then settles there
         homeRoom: this.roster.get(e.deathKey)?.homeRoom || fromRoom,
         lastRoom: toRoom,
       });
@@ -682,13 +709,13 @@ export class Game {
     return followers;
   }
 
-  enemyUseDoor(enemy) {
+  enemyUseDoor(enemy, dt) {
     const zone = this.walkZone;
     if (!zone?.doors?.length) return false;
     // find the door closest to the enemy that leads somewhere
     let best = null, bestD = Infinity;
     for (const d of zone.doors) {
-      if (!d.to?.room) continue;
+      if (!d.to?.room || !this._doorPassable(d)) continue;
       const dd = Math.hypot(d.x - enemy.x, d.z - enemy.z);
       if (dd < bestD) { bestD = dd; best = d; }
     }
@@ -697,7 +724,8 @@ export class Game {
     // walk toward it if it is not there yet
     if (bestD > 1.15) {
       enemy.targetYaw = Math.atan2(best.x - enemy.x, best.z - enemy.z);
-      enemy.moveForward(enemy.chaseSpeed * 0.8, 1 / 60, this.walk);
+      enemy.yaw = enemy.targetYaw;
+      enemy.moveForward(enemy.chaseSpeed * 0.8, dt, this.walk);
       return true;
     }
 
@@ -707,16 +735,19 @@ export class Game {
     this.audio.zombieGroan(pan, 0.9, 1);
     this.audio.creatureFall(pan);
 
+    const destination = resolveSpawn(this.rooms[best.to.room], best.to.spawn);
     this.roster.set(enemy.deathKey, {
       ...(this.roster.get(enemy.deathKey) || {}),
       type: enemy.type, kind: enemy.bossKind, variant: enemy.opts?.variant,
-      x: best.to.spawn ? enemy.x : enemy.x, z: enemy.z, yaw: enemy.yaw,
+      x: destination.x, z: destination.z, yaw: destination.yaw ?? enemy.yaw,
+      arrival: { ...destination },
       hp: enemy.hp, maxHp: enemy.maxHp, alive: true, downed: false,
       aware: true, state: 'chase',
       homeRoom: this.roster.get(enemy.deathKey)?.homeRoom || this.state.roomId,
       lastRoom: best.to.room,
     });
     this.removeEnemy(enemy);
+    enemy.dispose();
     this.toast('Something opens a door.');
     return true;
   }
@@ -947,7 +978,7 @@ export class Game {
     // nudged clear of its own trigger volume
     this.arrivedByDoor = { fromRoom: this.state.roomId, toRoom: door.to.room, spawn: door.to.spawn };
     // whoever is chasing you comes through with you
-    const stalkers = this.followPlayerThroughDoor(this.state.roomId, door.to.room, door.to.spawn);
+    const stalkers = this.followPlayerThroughDoor(this.state.roomId, door.to.room, door.to.spawn, door);
     await this.ui.doorTransition({ label: door.label || targetName, ms: 1500 });
     await this.loadRoom(door.to.room, door.to.spawn);
     await new Promise((r) => setTimeout(r, 120));

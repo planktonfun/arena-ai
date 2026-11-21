@@ -11,10 +11,11 @@ async function boot() {
   window.__game = game;   // sandbox handle
   window.game = game;
 
+  const audioPreload = audio.preload();
   await game.ui.bootProgress([
     'INITIALISING RENDERER', 'LOADING R.P.D. BLUEPRINTS',
-    'TUNING CAMERA ZONES', 'ARMING THE DEAD', 'READY',
-  ]);
+    'TUNING CAMERA ZONES', 'ARMING THE DEAD',
+  ], audioPreload);
 
   game.renderer.render(game.scene, game.camera.camera, 0.016);
   game.start();

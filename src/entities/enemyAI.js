@@ -215,7 +215,7 @@ export class Enemy {
         // it lost you. Rather than milling about, it goes for the nearest door.
         this.doorHuntTimer -= dt;
         if (this.doorHuntTimer <= 0) { this.state = 'wander'; break; }
-        this.game.enemyUseDoor(this);
+        this.game.enemyUseDoor(this, dt);
         break;
       }
     }

@@ -16,7 +16,12 @@ engine.ctx = { decodeAudioData: async data => ({ size: data.byteLength }), creat
 engine.bus = { ui: node(), sfx: node(), world: node(), music: node() };
 engine.ready = true;
 engine._tone = () => fallback++;
+await engine.preload();
+const preloadCount = fetched.length;
+assert.ok(preloadCount > 20);
 await engine._loadSamples();
+assert.equal(fetched.length, preloadCount, 'decoding must use preloaded bytes');
+assert.equal(engine.samples.size, preloadCount);
 assert.ok(fetched.length > 20);
 assert.ok(fetched.every(url => url.endsWith('.mp3')));
 engine.uiMove(); engine.uiSelect(); engine.uiBack();

@@ -33,6 +33,8 @@ export class AudioEngine {
     this.muted = false;
     this.samples = new Map();
     this._sampleLoads = new Map();
+    this._sampleBytes = new Map();
+    this._preloadPromise = null;
     this._ambienceGeneration = 0;
   }
 
@@ -78,8 +80,31 @@ export class AudioEngine {
 
     this.noise = this._noiseBuffer(2.0);
     this.ready = true;
-    // Load after audio is initialized; gameplay never waits on network/decode.
-    this._loadSamples();
+    // Decode in the background as soon as a gesture unlocks audio.
+    this._decodePromise = this._loadSamples();
+  }
+
+  // Fetch ahead of the first gesture; decoding still uses the unlocked context.
+  preload() {
+    if (this._preloadPromise) return this._preloadPromise;
+    this._preloadPromise = Promise.all(Object.entries(SAMPLE_FILES).map(async ([name, file]) => {
+      const url = 'assets/Resident Evil 2 SFX/' + file.split('/').map(encodeURIComponent).join('/');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10000);
+      try {
+        const response = await fetch(url, { signal: controller.signal });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        this._sampleBytes.set(name, await response.arrayBuffer());
+      } catch (err) {
+        console.warn(`Could not preload audio sample ${file}`, err);
+      } finally { clearTimeout(timer); }
+    }));
+    return this._preloadPromise;
+  }
+
+  async prepare() {
+    await this.init();
+    await this._decodePromise;
   }
 
   async _loadSample(name) {
@@ -90,9 +115,16 @@ export class AudioEngine {
     const url = 'assets/Resident Evil 2 SFX/' + file.split('/').map(encodeURIComponent).join('/');
     const promise = (async () => {
       try {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
+        if (this._preloadPromise) await this._preloadPromise;
+        let bytes = this._sampleBytes.get(name);
+        if (!bytes && this._preloadPromise) return null;
+        if (!bytes) {
+          const response = await fetch(url);
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          bytes = await response.arrayBuffer();
+        }
+        const buffer = await this.ctx.decodeAudioData(bytes.slice(0));
+        this._sampleBytes.delete(name);
         this.samples.set(name, buffer);
         return buffer;
       } catch (err) {
@@ -107,9 +139,7 @@ export class AudioEngine {
   }
 
   async _loadSamples() {
-    // Room tracks are loaded on demand, rather than delaying startup.
-    await Promise.all(Object.keys(SAMPLE_FILES).filter(name => !name.startsWith('ambient'))
-      .map(name => this._loadSample(name)));
+    await Promise.all(Object.keys(SAMPLE_FILES).map(name => this._loadSample(name)));
   }
 
   async _startRoomSample(profile) {
