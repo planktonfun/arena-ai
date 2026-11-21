@@ -1,6 +1,5 @@
 // ============================================================
-// audio.js — 100% procedural Web Audio: SFX, ambience, stings
-// No external files. Everything is synthesized at runtime.
+// audio.js — sampled UI sounds plus procedural SFX, ambience and stings.
 // ============================================================
 
 export class AudioEngine {
@@ -13,6 +12,7 @@ export class AudioEngine {
     this._ambNodes = [];
     this.volume = 0.85;
     this.muted = false;
+    this.samples = new Map();
   }
 
   async init() {
@@ -57,6 +57,38 @@ export class AudioEngine {
 
     this.noise = this._noiseBuffer(2.0);
     this.ready = true;
+    // Load after audio is initialized; gameplay never waits on network/decode.
+    this._loadSamples();
+  }
+
+  async _loadSamples() {
+    const base = 'assets/Resident Evil 2 SFX/';
+    const files = { uiMove: 'CURSOR (2).wav', uiSelect: 'DECIDE.wav', uiBack: 'Cancel (2).wav' };
+    await Promise.all(Object.entries(files).map(async ([name, file]) => {
+      try {
+        const response = await fetch(base + encodeURIComponent(file));
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
+        this.samples.set(name, buffer);
+      } catch (err) {
+        // The synthesized sound remains available when a sample is unavailable.
+        console.warn(`Could not load audio sample ${file}`, err);
+      }
+    }));
+  }
+
+  _playSample(name, { bus = 'sfx', gain = 1, pan = 0 } = {}) {
+    const buffer = this.samples.get(name);
+    if (!this.ready || !buffer) return false;
+    const source = this.ctx.createBufferSource();
+    const volume = this.ctx.createGain();
+    const panner = this.ctx.createStereoPanner();
+    source.buffer = buffer;
+    volume.gain.value = gain;
+    panner.pan.value = Math.max(-1, Math.min(1, pan));
+    source.connect(volume).connect(panner).connect(this.bus[bus] || this.bus.sfx);
+    source.start();
+    return true;
   }
 
   /* ---------------- primitives ---------------- */
@@ -443,9 +475,9 @@ export class AudioEngine {
     if (!this.ready) return;
     [523, 659, 784].forEach((f, i) => setTimeout(() => this.ready && this._tone({ freq: f, dur: 0.4, type: 'sine', gain: 0.13, bus: 'ui' }), i * 90));
   }
-  uiMove() { if (this.ready) this._tone({ freq: 720, dur: 0.045, type: 'square', gain: 0.05, bus: 'ui' }); }
-  uiSelect() { if (this.ready) this._tone({ freq: 420, to: 840, dur: 0.09, type: 'square', gain: 0.07, bus: 'ui' }); }
-  uiBack() { if (this.ready) this._tone({ freq: 400, to: 210, dur: 0.1, type: 'square', gain: 0.06, bus: 'ui' }); }
+  uiMove() { if (this.ready && !this._playSample('uiMove', { bus: 'ui' })) this._tone({ freq: 720, dur: 0.045, type: 'square', gain: 0.05, bus: 'ui' }); }
+  uiSelect() { if (this.ready && !this._playSample('uiSelect', { bus: 'ui' })) this._tone({ freq: 420, to: 840, dur: 0.09, type: 'square', gain: 0.07, bus: 'ui' }); }
+  uiBack() { if (this.ready && !this._playSample('uiBack', { bus: 'ui' })) this._tone({ freq: 400, to: 210, dur: 0.1, type: 'square', gain: 0.06, bus: 'ui' }); }
   uiError() {
     if (!this.ready) return;
     this._tone({ freq: 180, dur: 0.12, type: 'sawtooth', gain: 0.1, bus: 'ui' });

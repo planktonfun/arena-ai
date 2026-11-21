@@ -94,7 +94,7 @@ export const ITEMS = {
 
 export const WEAPONS = {
   knife: { id: 'knife', name: 'COMBAT KNIFE', ammo: null, clip: Infinity, damage: 12, range: 0.95, rate: 0.42, spread: 0, pellets: 1, kick: 0.15, sound: 'knife', kind: 'melee' },
-  handgun: { id: 'handgun', name: 'BROWNING HP', ammo: ['handgun', 'handgun_enh'], clip: 15, damage: 15, range: 14, rate: 0.32, spread: 0.02, pellets: 1, kick: 1, sound: 'handgun', kind: 'gun' },
+  handgun: { id: 'handgun', name: 'BROWNING HP', ammo: ['handgun', 'handgun_enh'], clip: 8, damage: 15, range: 14, rate: 0.32, spread: 0.02, pellets: 1, kick: 1, sound: 'handgun', kind: 'gun' },
   shotgun: { id: 'shotgun', name: 'REMINGTON M1100', ammo: ['shotgun'], clip: 7, damage: 13, range: 7.5, rate: 0.95, spread: 0.13, pellets: 6, kick: 2.4, sound: 'shotgun', kind: 'gun' },
   magnum: { id: 'magnum', name: '.44 MAGNUM', ammo: ['magnum'], clip: 6, damage: 65, range: 18, rate: 1.05, spread: 0.012, pellets: 1, kick: 3.2, sound: 'magnum', kind: 'gun', pierce: 2 },
   bowgun: { id: 'bowgun', name: 'BOWGUN', ammo: ['bolt'], clip: 10, damage: 30, range: 16, rate: 0.85, spread: 0.01, pellets: 1, kick: 0.8, sound: 'knife', kind: 'gun', silent: true },

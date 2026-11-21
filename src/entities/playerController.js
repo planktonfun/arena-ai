@@ -203,12 +203,9 @@ export class PlayerController {
     if (this.reloadState > 0) {
       this.reloadTimer -= dt;
       this.animateReload(dt);
-      if (this.reloadTimer <= 0) {
-        this._finishReload();
-        return;                      // do not let the walk pose fight the pose we just set
-      }
-      // you can still shuffle while reloading, but not aim or fire
-      this.state = PlayerState.IDLE;
+      if (this.reloadTimer <= 0) this._finishReload();
+      // Reload owns the pose and input until it completes.
+      return;
     }
 
     const itemBusy = this.game.uiBlocking();
@@ -242,8 +239,10 @@ export class PlayerController {
 
     /* -------- aim stance -------- */
     const wantAim = input.isDown('aim') && this.alive;
+    const startingAim = wantAim && !this.aiming;
     this.aiming = wantAim && this.state !== PlayerState.DODGE;
     this.rig.gun.visible = this.aiming;
+    if (startingAim && this.aiming) this.acquireAimTarget();
     this.rig.spot.intensity = damp(this.rig.spot.intensity, this.aiming ? 1.4 : 0.0, 8, dt);
 
     /* -------- quick turn -------- */
@@ -271,8 +270,14 @@ export class PlayerController {
       input.take('fire');
       this.aiming = true;
       this.rig.gun.visible = true;
-      this.updateAimTarget();
+      this.acquireAimTarget();
       this.tryFire();
+    }
+
+    // The last shot may have started a reload during this frame.
+    if (this.reloadState > 0) {
+      this.animateReload(0);
+      return;
     }
 
     /* -------- movement -------- */
@@ -630,6 +635,23 @@ export class PlayerController {
   /* ------------------------------------------------------------ */
   /* combat                                                       */
   /* ------------------------------------------------------------ */
+  // Snap once on entering aim; manual turning remains available while held.
+  acquireAimTarget() {
+    let best = null, distance = Infinity;
+    for (const e of this.game.enemies) {
+      if (!e.alive || e.type !== 'zombie') continue;
+      const d = Math.hypot(e.x - this.x, e.z - this.z);
+      if (d > this.weapon.range || d >= distance) continue;
+      if (this.game.walk.segmentBlocked(this.x, this.z, e.x, e.z)) continue;
+      best = e; distance = d;
+    }
+    this.aimTarget = best;
+    if (best) {
+      this.yaw = Math.atan2(best.x - this.x, best.z - this.z);
+      this.applyTransform();
+    }
+  }
+
   updateAimTarget() {
     const enemies = this.game.enemies;
     const w = this.weapon;
@@ -672,7 +694,8 @@ export class PlayerController {
     }
 
     this.clip--;
-    this.fireCooldown = w.rate;
+    // Ranged weapons fire at half their previous rate; melee is unchanged.
+    this.fireCooldown = w.rate * 2;
     this.recoil = w.kick * 0.22;
     this.muzzleTimer = 0.06;
     this.rig.gun.visible = true;
@@ -693,6 +716,8 @@ export class PlayerController {
     // spread / pellets
     if (w.kind === 'launcher') {
       this._fireGrenade(w);
+      if (this.clip <= 0) this.startReload();
+      game.refreshHUD();
       return;
     }
     let hits = 0;
@@ -809,6 +834,7 @@ export class PlayerController {
     if (this.clip >= w.clip) { this.game.toast('Magazine full.'); return; }
 
     this.reloadState = 1;
+    this._reloadCues = new Set();
     // long enough to matter: the handgun is the quickest, the magnum the worst
     this.reloadTimer = this.reloadDuration;
     this.reloadTotal = this.reloadTimer;
@@ -864,7 +890,7 @@ export class PlayerController {
       gun.position.set(0, -0.34 - dip * 0.30, 0.1 - dip * 0.06);
       // a sharp rack kick at the end
       const rack = t > 0.72 && t < 0.80 ? Math.sin(((t - 0.72) / 0.08) * Math.PI) : 0;
-      gun.rotation.x = -0.1 - dip * 1.15 + rack * 0.22;
+      gun.rotation.x = 1.45 - dip * 1.15 + rack * 0.22;
       gun.rotation.z = dip * 0.55;             // canted over, ejection port up
     }
 
@@ -988,10 +1014,8 @@ export class PlayerController {
     this.hasTurned = false;
     this.turnDelay = null;
     this.game.onPlayerDeath();
-    /* About ten seconds later the body gets back up. Driven by game time, not
-       setTimeout: a wall-clock timer kept running after RETRY had reset the
-       player and would flip a brand-new run back into a corpse. */
-    this.turnDelay = 10.5;
+    // Game-time delay starts only after the feeders have left.
+    this.turnDelay = 3;
     this._deadClamped = false;
   }
 
@@ -1000,6 +1024,8 @@ export class PlayerController {
     if (this.state !== PlayerState.DEAD || this.turning) return;
     this.turning = true;
     this.turnTimer = 0;
+    this._riseStartY = this.rig.rig.position.y;
+    this.turnIntoZombie();
     this.game.audio.riseMoan?.(0);
     this.game.audio._burst?.({ dur: 0.6, freq: 320, q: 1.1, gain: 0.4, type: 'lowpass', bus: 'world' });
     this.game.ui.subtitle('Something in the room is moving. It used to be you.', 4200);
@@ -1010,6 +1036,10 @@ export class PlayerController {
   updateDeathPause(dt) {
     if (this.state !== PlayerState.DEAD || this.turning) return;
     if (this.turnDelay == null) return;
+    // Wait for approaching and feeding zombies to finish, then leave a quiet beat.
+    const busy = this.game.enemies.some(e => e.alive && !e.downed && e.type === 'zombie' && !e.isBoss &&
+      (e.feedingPlayer || (!e.corpseDone && this.deadTimer < 35 && Math.hypot(e.x - this.x, e.z - this.z) < 9)));
+    if (busy) { this.turnDelay = 3; return; }
     this.turnDelay -= dt;
     if (this.turnDelay <= 0) { this.turnDelay = null; this.beginTurning(); }
   }
@@ -1017,23 +1047,25 @@ export class PlayerController {
   updateTurning(dt) {
     this.turnTimer += dt;
     const r = this.rig;
-    const t = clamp(this.turnTimer / 2.6, 0, 1);
-    const e = t * t * (3 - 2 * t);
-    // pushes up off the floor, head lolling, arms hanging wrong.
-    // Starts from the prone (-PI/2) pose the death animation left it in.
+    // The corpse changes colour first, lies still, twitches, then rises.
+    const t = clamp((this.turnTimer - 3.5) / 3.2, 0, 1);
+    const e = smoothstep(t);
+    const twitch = this.turnTimer >= 1.2 && this.turnTimer < 3.5
+      ? Math.pow(Math.max(0, Math.sin((this.turnTimer - 1.2) * 8)), 8) : 0;
     r.rig.rotation.x = (1 - e) * (-Math.PI / 2) * 0.98 + e * 0.10;
-    r.rig.rotation.z = Math.sin(this.turnTimer * 5) * 0.08 * e;
-    r.rig.position.y = (1 - e) * 0.20;
-    r.armL.rotation.x = -1.5 + e * 0.35;
-    r.armR.rotation.x = -1.4 + e * 0.4;
-    r.head.rotation.x = e * 0.3;
+    r.rig.rotation.z = twitch * 0.09 + Math.sin(this.turnTimer * 5) * 0.08 * e;
+    r.rig.position.y = (1 - e) * (this._riseStartY ?? 0.20);
+    r.armL.rotation.x = -0.7 - twitch * 0.22 - e * 0.45;
+    r.armR.rotation.x = -0.62 + twitch * 0.28 - e * 0.38;
+    r.head.rotation.x = 0.4 + twitch * 0.12 - e * 0.1;
     if (t >= 1) {
       this.state = PlayerState.IDLE;
       this.hp = Math.max(1, Math.round(this.maxHp * 0.12));
       this.turning = false;
       this.deadTimer = 0;      // clear this or the HUD stays on the flat line
       this.hasTurned = true;   // the pulse now runs at a colder rhythm
-      this.turnIntoZombie();
+      this.wanderPause = 2;
+      this.wanderMoveLeft = 0;
       this.game.ui.subtitle('You are on your feet again. The pulse is back. It is not yours.', 4000);
     }
   }
@@ -1097,7 +1129,6 @@ export class PlayerController {
     this.rig.gun.visible = false;
     if (this.rig.spot) this.rig.spot.intensity = 0;
     this.game.audio.riseMoan?.(0);
-    this.game.ui.subtitle('You get up. You are not breathing.', 4200);
   }
 
   /**
@@ -1107,6 +1138,20 @@ export class PlayerController {
    */
   updateWander(dt) {
     const g = this.game;
+    if ((this.wanderPause ?? 0) > 0) {
+      this.wanderPause -= dt;
+      this.state = PlayerState.IDLE;
+      this.animate(dt, 0);
+      this.applyTransform();
+      return;
+    }
+    this.wanderMoveLeft = (this.wanderMoveLeft ?? 0) - dt;
+    if (this.wanderMoveLeft <= 0) {
+      this.wanderMoveLeft = 2 + Math.random() * 3;
+      this.wanderPause = 1.2 + Math.random() * 2.5;
+      this.wanderTarget = null;
+      return;
+    }
     if (!this.wanderTarget || Math.hypot(this.wanderTarget.x - this.x, this.wanderTarget.z - this.z) < 0.6) {
       const zone = g.walk || g.walkZone?.walk;
       if (!zone) return;
