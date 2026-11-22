@@ -366,7 +366,8 @@ export class Game {
     this.prologue?.onRoomLoaded(roomId);
     this.chapter?.onRoomLoaded(roomId);
 
-    if (data.objective) this.setObjective(data.objective);
+    if (this.chapter?.active) this.chapter.refreshObjective();
+    else if (data.objective) this.setObjective(data.objective);
     this.refreshHUD();
     this.ui.showHUD(!this.cine?.active);
   }
@@ -987,6 +988,7 @@ export class Game {
     }
     const left = this.inventory.add(kind, qty);
     if (left > 0) { this.audio.uiError(); this.toast('Inventory full.'); return false; }
+    this.chapter?.onItem?.(kind);
     this.audio.pickup();
     const def = itemDef(kind);
     this.toast('+ ' + (def?.name || kind) + (qty > 1 ? ` x${qty}` : ''));
@@ -1069,14 +1071,18 @@ export class Game {
         return;
       }
       door.unlocked = true;
-      /* A key that has opened its door is done: it leaves the inventory and
-         the door stays open for good (every key here opens exactly one). */
-      if (key && this.inventory.has(key) && !this.scenario.flags['used_' + key]) {
-        this.scenario.setFlag('used_' + key);
-        this.inventory.remove(key, 1);
-        this.toast(`${itemDef(key)?.name || key} — used, and no longer needed`);
-        this.refreshHUD();
-      }
+    }
+
+    /* A key that has opened its door is done: it leaves the inventory and the
+       door stays open for good (every key here opens exactly one). This runs
+       whenever a key-locked door is actually passed — the room may already
+       have marked the door unlocked on load because the key was in the bag. */
+    const usedKey = door.lock?.key;
+    if (usedKey && this.inventory.has(usedKey) && !this.scenario.flags['used_' + usedKey]) {
+      this.scenario.setFlag('used_' + usedKey);
+      this.inventory.remove(usedKey, 1);
+      this.toast(`${itemDef(usedKey)?.name || usedKey} — used, and no longer needed`);
+      this.refreshHUD();
     }
 
     // a scripted door plays a scene instead of loading a room
@@ -2117,6 +2123,7 @@ export class Game {
         }
         if (this.inventory.canFit(pk.kind, 1)) {
           this.inventory.add(pk.kind, 1);
+          this.chapter?.onItem?.(pk.kind);
           this.audio.pickup();
           this.toast('+ ' + (itemDef(pk.kind)?.name || pk.kind));
           this.stats.itemsFound++;
@@ -2315,9 +2322,7 @@ export class Game {
     if (answer == null || this.scenario !== scenario || !this.walkZone?.guideNpcs.includes(npc) || npc.dying) return;
     scenario.setFlag('guide_briefed');
     scenario.setFlag('morgan_turned');
-    if (!scenario.flags.stairs_open) {
-      this.setObjective('Records key: lieutenant\'s desk, east hall. Dispatch key: Records Room, west hall.');
-    }
+    this.chapter?.refreshObjective();
     this.spawnMorganZombie(npc);
   }
 

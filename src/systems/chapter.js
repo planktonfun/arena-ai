@@ -65,7 +65,7 @@ export class Chapter {
       this._placePlayer(0, 3.6, PI);
       c.remove('nora');
     });
-    g.setObjective('Talk to Sgt. Pruitt at the front desk (E).');
+    this.refreshObjective();
     g.ui.subtitle('The Sheriff\'s Office. Typewriters save your progress: lobby, photo lab, motor pool.', 5200);
     g.refreshHUD();
   }
@@ -125,25 +125,44 @@ export class Chapter {
     if (door.to.cinematic === 'ending' && !this._busy) this.runEnding();
   }
 
-  /** a file was just read */
-  onFileRead(kind) {
-    if (!this.active) return;
-    const g = this.game, fl = this.flags;
-    if (kind === 'file_roster' && !fl.locker_open) {
-      g.setObjective('Marsh\'s locker (Detective Bureau, far end of the East Hall) opens with his badge number: 417.');
+  /**
+   * The next required step, worked out from what has been done. The HUD's
+   * objective line always shows this inside the building, so the player is
+   * never left with a stale hint from the last room they walked through.
+   */
+  nextObjective() {
+    const g = this.game, fl = this.flags, inv = g.inventory;
+    const have = (k) => inv.has(k) || !!fl['used_' + k];
+    if (!fl.guide_briefed) return 'Talk to Sgt. Pruitt at the front desk (E).';
+    if (!have('records_key')) return 'Get the Records Key: lieutenant\'s desk, East Hall.';
+    if (!have('dispatch_key')) return 'Get the Dispatch Key: far end of the Records Room (West Hall).';
+    if (!fl.locker_open) {
+      return g.filesRead?.has('file_roster')
+        ? 'Open Marsh\'s locker in the Detective Bureau (far end of the East Hall): code 417.'
+        : 'Read the personnel roster on the Records Room table: it has Marsh\'s locker code.';
     }
+    if (!fl.stairs_open) return 'Use the fire panel in Dispatch (West Hall) to open the basement stairs.';
+    if (!fl.wes_reunited) return 'Take the Basement Stairs (Main Lobby, beside the Front Desk door) down to the Motor Pool.';
+    if (!fl.power_on) return this._generatorNeeds();
+    if (!have('me_keycard')) return 'Get Dr. Okafor\'s keycard: Holding Cells, off the Motor Pool.';
+    if (!fl.radio_called) return 'Call for help on the Dispatch radio (West Hall). The Holding Cells door to the East Hall is a shortcut up.';
+    if (!fl.boss_sheriff_dead) {
+      return this.bossSpawned && g.state.roomId === 'lab'
+        ? 'Put down the thing that was Sheriff Brandt. Shotgun up close, and keep moving.'
+        : 'Go to the Medical Examiner\'s office: the M.E. door of the Motor Pool.';
+    }
+    if (!fl.hatch_open) return 'Type 1937 on the flood hatch keypad, beside the hatch.';
+    return 'Go through the STORM CULVERT hatch.';
   }
 
-  /** something changed a flag (a switch, a locker): refresh the objective */
-  onFlagChange() {
-    if (!this.active) return;
-    const g = this.game, fl = this.flags;
-    if (fl.stairs_open && !fl.wes_reunited && g.state.roomId === 'operations') {
-      g.setObjective('The basement stairs are open (lobby, south-west door). Go down to the motor pool.');
-    } else if (fl.locker_open && !fl.power_on && fl.wes_reunited) {
-      g.setObjective(this._generatorNeeds());
-    }
+  refreshObjective() {
+    if (this.active) this.game.setObjective(this.nextObjective());
   }
+
+  /** a file was just read, an item taken, a flag changed: re-aim the objective */
+  onFileRead() { this.refreshObjective(); }
+  onItem() { this.refreshObjective(); }
+  onFlagChange() { this.refreshObjective(); }
 
   update(dt) {
     if (!this.active) return;
@@ -201,7 +220,7 @@ export class Chapter {
       g.audio.uiError();
       const missing = [!fuse && 'the main fuse', !can && 'diesel'].filter(Boolean).join(' and ');
       await g.ui.dialogue('WES', `"Can't start her without ${missing}." ${this._generatorNeeds()}`, [{ label: 'OK', value: 'ok' }]);
-      g.setObjective(this._generatorNeeds());
+      this.refreshObjective();
       return;
     }
     this._busy = true;
@@ -240,7 +259,8 @@ export class Chapter {
     if (this.wes?.fig) this.wes.fig.root.visible = true;
     g.scenario.setFlag('power_on');
     g.audio.saveConfirm();
-    g.setObjective('Power is on. Use the radio in Dispatch (1F, west hall). The holding cells are open now.');
+    this.refreshObjective();
+    g.ui.subtitle('Power is on: the radio, the Holding Cells door and the M.E. door all work now.', 5000);
     this._busy = false;
   }
 
@@ -274,7 +294,7 @@ export class Chapter {
     });
     g.scenario.setFlag('radio_called');
     g.giveItem('radio_notes', 1);
-    g.setObjective('Get Dr. Okafor\'s keycard (holding cells, B1), then the M.E.\'s office off the motor pool. Hatch code: 1937.');
+    this.refreshObjective();
     this._busy = false;
   }
 
@@ -320,7 +340,7 @@ export class Chapter {
     });
     g.scenario.setFlag('wes_reunited');
     this.wes = new Ally(g, WES_MOTOR_POOL);
-    g.setObjective(this._generatorNeeds());
+    this.refreshObjective();
     this._busy = false;
   }
 
@@ -341,7 +361,7 @@ export class Chapter {
     });
     g.scenario.setFlag('wes_in_lab');
     this.wes = new Ally(g, WES_LAB);
-    g.setObjective('Search Dr. Okafor\'s office. The flood hatch is in the north wall.');
+    this.refreshObjective();
     this._busy = false;
   }
 
@@ -373,7 +393,7 @@ export class Chapter {
     g.scene.add(e.model.root);
     this.boss = e;
     g.audio.bossRoar?.(0, 1);
-    g.setObjective('Put down the thing that was Sheriff Brandt. Shotgun up close, and keep moving.');
+    this.refreshObjective();
     this._busy = false;
   }
 
@@ -400,7 +420,7 @@ export class Chapter {
     if (this.wes?.fig) this.wes.fig.root.visible = true;
     g.scenario.setFlag('case_taken');
     g.giveItem('sample_case', 1);
-    g.setObjective('Enter 1937 on the flood hatch keypad (north wall, right of the hatch). Then go through the hatch.');
+    this.refreshObjective();
     this._busy = false;
   }
 

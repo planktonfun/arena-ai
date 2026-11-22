@@ -36,6 +36,18 @@ const waitFor = async (fn, ms = 20000, label = '') => {
   throw new Error('timed out waiting for ' + label);
 };
 const skip = () => page.evaluate(() => window.game.cine.skip());
+/** keep skipping scenes until `done` holds with no scene playing — one scene can
+    start straight after another, so "no scene right now" is not "arrived" */
+const skipUntil = async (done, label, ms = 30000) => {
+  const t = Date.now();
+  while (Date.now() - t < ms) {
+    const st = await page.evaluate((src) => ({ cine: window.game.cine.active, ok: !!(0, eval)(src)() }), `(${done})`);
+    if (st.ok && !st.cine) return;
+    if (st.cine) await skip();
+    await page.waitForTimeout(100);
+  }
+  throw new Error('timed out skipping to ' + label);
+};
 /** every collision rect in the current room has real coordinates */
 const blockersValid = () => page.evaluate(() => window.game.walk.blockers.every((b) =>
   b.type !== 'rect' || [b.x1, b.z1, b.x2, b.z2].every(Number.isFinite)));
@@ -201,12 +213,14 @@ for (const [x, z, n] of [[0, 0, '15-front-mid'], [0, -10, '16-front-north']]) {
   await page.waitForTimeout(500); await shot(n);
 }
 await page.evaluate(() => { const g = window.game; g.useDoor(g.walkZone.doors.find((d) => d.to.cinematic)); });
-await waitFor(() => window.game.cine.active, 5000, 'ending');
+await waitFor(() => window.game.cine.active, 5000, 'sheriff door scene');
 await page.waitForTimeout(3500); await shot('17-sheriff');
-await skip();
-await waitFor(() => window.game.ui.modalOpen, 8000, 'complete card');
-await shot('18-complete');
-await page.evaluate(() => window.game.ui.closeModal('title'));
+// the doors lead inside now: the prologue hands over to the Sheriff's Office
+await skipUntil(() => window.game.state.roomId === 'checkpoint' && window.game.objective.startsWith('Talk to Sgt. Pruitt'), 'hand-off');
+await shot('18-front-desk');
+assert.equal(await page.evaluate(() => window.game.prologue.active), false, 'prologue hands over to the chapter');
+assert.equal(await page.evaluate(() => window.game.chapter.active), true, 'the chapter takes over');
+await page.evaluate(() => window.game.toTitle());
 await waitFor(() => window.game.ui.titleOpen, 5000, 'back to title');
 s = await state();
 assert.equal(s.active, false, 'prologue resets at the title');
@@ -214,18 +228,7 @@ assert.equal(await strays(), 0, 'nothing from the run is left in the scene');
 const meshesAfterRun1 = await visibleMeshes();
 
 /* ---- 6. play it again: the second run starts clean and ends clean ---- */
-/** keep skipping scenes until `done` holds with no scene playing — one scene can
-    start straight after another, so "no scene right now" is not "arrived" */
-const skipUntil = async (done, label, ms = 30000) => {
-  const t = Date.now();
-  while (Date.now() - t < ms) {
-    const st = await page.evaluate((src) => ({ cine: window.game.cine.active, ok: !!(0, eval)(src)() }), `(${done})`);
-    if (st.ok && !st.cine) return;
-    if (st.cine) await skip();
-    await page.waitForTimeout(100);
-  }
-  throw new Error('timed out skipping to ' + label);
-};
+
 // force feeding zombies so the bodies they eat are exercised too
 await page.evaluate(() => { window.game.prologue.begin(); });
 await skipUntil(() => window.game.prologue.stage === 'street', 'run 2 street');
@@ -243,8 +246,8 @@ await skipUntil(() => window.game.prologue.stage === 'town', 'run 2 town');
 await page.evaluate(() => { const g = window.game; g.useDoor(g.walkZone.doors.find((d) => d.to.room === 'pr_front_street')); });
 await waitFor(() => window.game.state.roomId === 'pr_front_street' && !window.game.transitioning, 10000, 'run 2 front street');
 await page.evaluate(() => { const g = window.game; g.useDoor(g.walkZone.doors.find((d) => d.to.cinematic)); });
-await skipUntil(() => window.game.ui.modalOpen, 'run 2 complete card');
-await page.evaluate(() => window.game.ui.closeModal('title'));
+await skipUntil(() => window.game.state.roomId === 'checkpoint' && window.game.objective.startsWith('Talk to Sgt. Pruitt'), 'run 2 hand-off');
+await page.evaluate(() => window.game.toTitle());
 await waitFor(() => window.game.ui.titleOpen, 5000, 'run 2 title');
 assert.equal(await strays(), 0, 'nothing from run 2 is left in the scene');
 assert.equal(await visibleMeshes(), meshesAfterRun1, 'run 2 leaves exactly what run 1 left');

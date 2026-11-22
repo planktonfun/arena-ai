@@ -82,6 +82,7 @@ const clearRoom = () => ev(() => {
 });
 /** walk through the door leading to `to` */
 const door = async (to) => {
+  await readDialogue();                 // a file read on arrival may be open
   const from = await room();
   await ev((to) => {
     const g = window.game;
@@ -92,16 +93,20 @@ const door = async (to) => {
   }, to);
   await waitFor((to) => window.game.state.roomId === to && !window.game.transitioning, `door ${from} -> ${to}`, 15000, to);
   await page.waitForTimeout(250);
+  await readDialogue();
 };
 /** walk onto a pickup of this kind and wait for it to land in the inventory (files are read on the spot) */
 const pick = async (kind) => {
+  await readDialogue();
   const spot = await ev((k) => {
     const p = window.game.pickups.find((p) => p.kind === k);
     return p && { x: p.x, z: p.z };
   }, kind);
+  if (!spot && kind.startsWith('file_') && await ev((k) => window.game.filesRead?.has(k), kind)) { step(`read ${kind} (on the way in)`); return; }
   assert.ok(spot, `${kind} is lying in ${await room()}`);
   await go(spot.x, spot.z);
   if (kind.startsWith('file_')) {
+    // it may already have been read when Nora walked in over it
     await waitFor((k) => window.game.filesRead?.has(k), `read ${kind}`, 5000, kind);
     await readDialogue();
     step(`read ${kind}`);
@@ -121,6 +126,7 @@ const pick = async (kind) => {
 };
 /** stand at an interactable (by label or type) and press E */
 const useAt = async (match) => {
+  await readDialogue();
   const it = await ev((m) => {
     const all = window.game.walkZone.interactables || [];
     const it = all.find((i) => i.label === m || i.type === m || i.id === m);
