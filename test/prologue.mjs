@@ -214,36 +214,36 @@ assert.equal(await strays(), 0, 'nothing from the run is left in the scene');
 const meshesAfterRun1 = await visibleMeshes();
 
 /* ---- 6. play it again: the second run starts clean and ends clean ---- */
-const skipThrough = async () => {
-  for (let i = 0; i < 80; i++) {
-    if (!(await page.evaluate(() => window.game.cine.active))) return;
-    await skip(); await page.waitForTimeout(100);
+/** keep skipping scenes until `done` holds with no scene playing — one scene can
+    start straight after another, so "no scene right now" is not "arrived" */
+const skipUntil = async (done, label, ms = 30000) => {
+  const t = Date.now();
+  while (Date.now() - t < ms) {
+    const st = await page.evaluate((src) => ({ cine: window.game.cine.active, ok: !!(0, eval)(src)() }), `(${done})`);
+    if (st.ok && !st.cine) return;
+    if (st.cine) await skip();
+    await page.waitForTimeout(100);
   }
+  throw new Error('timed out skipping to ' + label);
 };
 // force feeding zombies so the bodies they eat are exercised too
 await page.evaluate(() => { window.game.prologue.begin(); });
-await waitFor(() => window.game.cine.active, 8000, 'run 2 start');
-await skipThrough();
+await skipUntil(() => window.game.prologue.stage === 'street', 'run 2 street');
 await page.evaluate(() => { for (const e of window.game.enemies) { e.makeFeast = true; e.hasFeasted = false; } });
 await page.waitForTimeout(500);
 await page.evaluate(() => { const g = window.game; g.useDoor(g.walkZone.doors.find((d) => d.to.room === 'pr_laundromat')); });
-await waitFor(() => window.game.cine.active, 10000, 'run 2 meeting');
-await skipThrough();
+await skipUntil(() => window.game.prologue.stage === 'wave', 'run 2 wave');
 await page.evaluate(() => { window.game.godmode = true; });
 await waitFor(() => {
   const g = window.game;
   for (const e of g.enemies) if (e.alive) e.damage(999, { type: 'handgun', dir: 0 });
   return g.cine.active;
 }, 40000, 'run 2 escape');
-await skipThrough();
-await waitFor(() => window.game.cine.active && window.game.state.roomId === 'pr_bridge', 15000, 'run 2 crash');
-await skipThrough();
+await skipUntil(() => window.game.prologue.stage === 'town', 'run 2 town');
 await page.evaluate(() => { const g = window.game; g.useDoor(g.walkZone.doors.find((d) => d.to.room === 'pr_front_street')); });
 await waitFor(() => window.game.state.roomId === 'pr_front_street' && !window.game.transitioning, 10000, 'run 2 front street');
 await page.evaluate(() => { const g = window.game; g.useDoor(g.walkZone.doors.find((d) => d.to.cinematic)); });
-await waitFor(() => window.game.cine.active, 5000, 'run 2 ending');
-await skipThrough();
-await waitFor(() => window.game.ui.modalOpen, 8000, 'run 2 complete card');
+await skipUntil(() => window.game.ui.modalOpen, 'run 2 complete card');
 await page.evaluate(() => window.game.ui.closeModal('title'));
 await waitFor(() => window.game.ui.titleOpen, 5000, 'run 2 title');
 assert.equal(await strays(), 0, 'nothing from run 2 is left in the scene');
