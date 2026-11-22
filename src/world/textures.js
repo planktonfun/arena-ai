@@ -253,6 +253,19 @@ export const T = {
     }
   }, 32),
 
+  // Brighter, denser than floor stains so a hit reads at fixed-camera distance.
+  impactBlood: () => tex('impactBlood', (g, w, h) => {
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#bd0b10';
+    g.beginPath();
+    g.ellipse(w * 0.5, h * 0.5, w * 0.38, h * 0.33, 0, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#f12c23';
+    g.beginPath();
+    g.ellipse(w * 0.46, h * 0.43, w * 0.24, h * 0.19, -0.3, 0, Math.PI * 2);
+    g.fill();
+  }, 32),
+
   /** a single fresh splat — used for sprays and for growing pools */
   splat: (seed = 7) => tex('splat' + seed, (g, w, h) => {
     const rnd = mulberry32(seed * 31 + 5);

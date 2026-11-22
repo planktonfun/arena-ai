@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>DARKFALL — R.P.D. · PS1 Survival Horror</title>
+<title>Racoon city — PS1 Survival Horror</title>
 <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
 <div id="boot">
   <div class="boot-inner">
-    <div class="ps-logo">DARKFALL<span>R.P.D.</span></div>
+    <div class="ps-logo">Racoon city<span>R.P.D.</span></div>
     <div class="boot-line">SURVIVAL HORROR · RACCOON CITY · 29 SEPT 1998</div>
     <div class="boot-bar"><i id="bootFill"></i></div>
     <div class="boot-hint" id="bootHint">INITIALIZING…</div>
@@ -54,12 +54,19 @@
     <div id="subtitle"></div>
   </div>
 
+  <!-- Narrative dialogue is separate from menus and never covers the scene. -->
+  <div id="dialogue" class="hidden" role="dialog" aria-label="Dialogue">
+    <div id="dialogueSpeaker"></div>
+    <div id="dialogueText" aria-live="polite"></div>
+    <button id="dialogueNext" type="button" aria-label="Continue dialogue">E / ENTER · CONTINUE ▾</button>
+  </div>
+
   <!-- ============ TITLE ============ -->
   <div id="title" class="overlay">
     <div class="title-glow"></div>
     <div class="title-lockup">
       <div class="title-kicker">SURVIVAL HORROR · RACCOON CITY</div>
-      <h1>DARKFALL</h1>
+      <h1>Racoon city</h1>
       <div class="title-edition">R.P.D. <span>· THE STATION INCIDENT</span></div>
     </div>
     <div class="title-menu">
@@ -78,7 +85,7 @@
 
   <!-- ============ INVENTORY ============ -->
   <div id="inventory" class="overlay panel side-panel hidden">
-    <div class="inv-head"><h2>INVENTORY</h2><span class="inv-slots" id="invCount">0/10</span></div>
+    <div class="inv-head"><h2>INVENTORY</h2><span class="inv-slots" id="invCount">0/10</span><button type="button" class="panel-close" id="invClose" aria-label="Close inventory">CLOSE <span aria-hidden="true">×</span></button></div>
     <div class="inv-main">
       <div class="inv-grid" id="invGrid"></div>
       <div class="inv-side">
@@ -95,7 +102,7 @@
 
   <!-- ============ ITEM BOX ============ -->
   <div id="itembox" class="overlay panel side-panel hidden">
-    <div class="inv-head"><h2>ITEM BOX</h2><span class="inv-slots" id="boxCount">0/50</span></div>
+    <div class="inv-head"><h2>ITEM BOX</h2><span class="inv-slots" id="boxCount">0/50</span><button type="button" class="panel-close" id="boxClose" aria-label="Close item box">CLOSE <span aria-hidden="true">×</span></button></div>
     <div class="box-cols">
       <div>
         <h3>ON HAND</h3>

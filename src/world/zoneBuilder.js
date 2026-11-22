@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { T } from './textures.js';
 import { Walkmesh } from './walkmesh.js';
 import { Flame, EmberField } from './effects.js';
+import { makeHumanoid } from '../entities/models.js';
 
 const MAT_ALIASES = {
   brick: T.brick, concrete: T.concrete, tile: T.tile, wood: T.wood,
@@ -37,6 +38,7 @@ export class ZoneInstance {
     this._disposables = [];
     this.emberField = null;
     this.interactables = [];
+    this.guideNpcs = [];
     this.pedestals = [];
     this.terminals = [];
     this.pods = [];
@@ -186,6 +188,7 @@ export class ZoneInstance {
       case 'graffiti': return this.pGraffiti(p);
       case 'crate': return this.pCrate(p);
       case 'door': return this.pDoor(p);
+      case 'guide_npc': return this.pGuideNpc(p);
       case 'counter': return this.pCounter(p);
       case 'typewriter': return this.pTypewriter(p);
       case 'itembox': return this.pItemBox(p);
@@ -637,6 +640,55 @@ export class ZoneInstance {
     if (a && !b) return [nx, nz];
     if (b && !a) return [-nx, -nz];
     return [nx, nz];      // ambiguous (corridor both sides): keep authored facing
+  }
+
+  pGuideNpc(p) {
+    // A stationary, friendly officer: this is not an enemy or a combat target.
+    const figure = makeHumanoid({ skin: 0xb28e79, torso: 0x33475d, legs: 0x222b35, hair: 0x302c25 });
+    figure.root.position.set(p.x, 0, p.z);
+    figure.root.rotation.y = p.yaw ?? 0;
+    // Lying on his back with his head toward the player, still breathing.
+    figure.rig.rotation.x = -Math.PI / 2;
+    figure.rig.position.y = 0.2;
+    figure.armL.rotation.x = -0.4;
+    figure.armL.rotation.z = 0.55;
+    figure.armR.rotation.x = -0.8;
+    figure.armR.rotation.z = -0.45;
+    // Badge, cap and a conspicuous bloodied bite on the uniform.
+    const detail = (w, h, d, color, x, y, z) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color }));
+      mesh.position.set(x, y, z);
+      figure.rig.add(mesh);
+      this._disposables.push(mesh.material);
+    };
+    detail(0.32, 0.08, 0.3, 0x202b39, 0, figure.head.position.y + 0.19, 0);
+    detail(0.07, 0.09, 0.02, 0xc7a258, -0.12, 1.31, 0.145);
+    detail(0.22, 0.25, 0.025, 0x8a1010, 0.1, 1.12, 0.15);
+    this.group.add(figure.root);
+    figure.root.traverse(o => {
+      if (o.isMesh && o.material) {
+        for (const m of Array.isArray(o.material) ? o.material : [o.material]) this._disposables.push(m);
+      }
+    });
+    // Blood beneath his upper body, above both floor and rug. Kept in the
+    // room so it remains after he turns and on subsequent visits.
+    const poolGeo = new THREE.CircleGeometry(0.75, 12);
+    poolGeo.rotateX(-Math.PI / 2);
+    const poolMat = new THREE.MeshBasicMaterial({ color: 0x94100d, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 });
+    const pool = new THREE.Mesh(poolGeo, poolMat);
+    pool.scale.set(0.82, 1, 1.2);
+    pool.position.set(p.x + Math.sin(p.yaw ?? 0) * 1.0, FLOOR_Y + 0.12, p.z + Math.cos(p.yaw ?? 0) * 1.0);
+    this.group.add(pool);
+    this._disposables.push(poolGeo, poolMat);
+    // A small, floating amber diamond identifies a person you can speak to.
+    const markerGeo = new THREE.OctahedronGeometry(0.11);
+    const markerMat = new THREE.MeshBasicMaterial({ color: 0xf5cc78 });
+    const marker = new THREE.Mesh(markerGeo, markerMat);
+    marker.position.set(p.x + Math.sin(p.yaw ?? 0), 1.05, p.z + Math.cos(p.yaw ?? 0));
+    this.group.add(marker);
+    this._disposables.push(markerGeo, markerMat);
+    const blocker = this.walk.addBlockerCircle(p.x, p.z, 0.35);
+    this.guideNpcs.push({ id: p.id, x: p.x, z: p.z, yaw: p.yaw ?? 0, radius: 2.2, figure, marker, blocker });
   }
 
   pDoor(p) {
@@ -1558,6 +1610,12 @@ export class ZoneInstance {
   update(dt, camera, t) {
     for (const f of this.flames) f.update(dt, camera);
     if (this.emberField) this.emberField.update(dt);
+    for (const npc of this.guideNpcs) {
+      if (npc.dying) continue;
+      npc.figure.rig.rotation.x = -Math.PI / 2 + Math.sin(t * 1.4) * 0.018;
+      npc.marker.position.y = 1.05 + Math.sin(t * 2.4) * 0.08;
+      npc.marker.rotation.y += dt * 1.2;
+    }
     // lamp flicker
     for (const l of this.lamps) {
       if (l.broken || !l.light) continue;

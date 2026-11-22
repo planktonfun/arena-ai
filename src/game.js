@@ -21,6 +21,8 @@ import { UI } from './ui/ui.js';
 import { DebugPanel } from './ui/debug.js';
 import { clamp, dist2 } from './core/utils.js';
 
+const MORGAN_KEY = 'checkpoint:officer_morgan';
+
 const PICKUP_COLORS = {
   weapon: 0xffd070, ammo: 0xd8c070, herb: 0x70d878, powder: 0xc09050,
   key: 0xe8c020, medallion: 0xe8b830, save: 0xd070d8, part: 0x90b8e0,
@@ -119,6 +121,14 @@ export class Game {
         return true;
       }
       if (!this.ui.modalOpen) return false;
+      if (this.ui.dialogueOpen) {
+        if (['cancel', 'interact', 'confirm', 'pause'].includes(action)) {
+          ev?.preventDefault?.();
+          if (!ev?.repeat) this.ui.advanceDialogue();
+          this.input.pressed.clear();
+        }
+        return true;
+      }
       if (this.ui._survivorPicking && action === 'confirm') {
         const button = document.activeElement;
         if (button && this.ui.el.modalActions.contains(button)) {
@@ -195,6 +205,7 @@ export class Game {
      RUN SETUP
      ========================================================== */
   startRun({ character = 'leon', scenario = 'a', difficulty = 'standard', carryover = true, fresh = true } = {}) {
+    this.disposeRoom();
     this.blood.resetRooms();
     this.difficulty = DIFFICULTIES[difficulty] || DIFFICULTIES.standard;
     this.scenario = SaveSystem.newRunState({ character, scenario, diff: difficulty, carryover });
@@ -225,7 +236,8 @@ export class Game {
     this.inventory.add('weapon_knife', 1);
     this.inventory.add(`weapon_${char.startWeapon}`, 1);
     for (const [kind, qty] of char.startItems) {
-      const scaled = kind.endsWith('ammo') || kind.endsWith('shells')
+      // Starting handgun ammunition is fixed: 22 spare + 8 loaded = 30.
+      const scaled = kind !== 'handgun_ammo' && (kind.endsWith('ammo') || kind.endsWith('shells'))
         ? Math.max(1, Math.round(qty * (this.difficulty.ammoMul ?? 1) * (this.scenario.scen.ammoMul ?? 1)))
         : qty;
       this.inventory.add(kind, scaled);
@@ -303,6 +315,14 @@ export class Game {
 
     // ---- enemies ----
     this.spawnRoomEnemies(data);
+    if (roomId === 'checkpoint' && this.scenario.flags.morgan_turned) {
+      const npc = zone.guideNpcs[0];
+      if (npc) this.removeGuide(npc);
+      // Older saves can lack a roster record; never revive a killed officer.
+      if (!this.roster.has(MORGAN_KEY) && !this.enemiesDead.has(MORGAN_KEY)) {
+        this.spawnMorganZombie(npc, false);
+      }
+    }
 
     // ---- items ----
     this.spawnRoomItems(data);
@@ -438,6 +458,7 @@ export class Game {
       variant: entry.variant, kind: entry.kind,
     });
     e.deathKey = key;
+    if (key === MORGAN_KEY) e.makeFeast = false;
     e.hp = entry.hp;
     e.maxHp = entry.maxHp ?? e.maxHp;
     e.aware = entry.aware;
@@ -445,6 +466,7 @@ export class Game {
     e.hasRisen = !!entry.hasRisen;
 
     if (entry.downed) {
+      e.alive = entry.alive;
       // it was on the floor when you left the room — it still is
       e.enterDowned(entry.riseTimer ?? 3, { alive: entry.alive, restoring: true });
       e.deadTime = entry.deadTime ?? 0;
@@ -485,6 +507,8 @@ export class Game {
   }
 
   _doorPassable(door) {
+    // The starting checkpoint is a safe briefing room, not a horde spawn.
+    if (door.to?.room === 'checkpoint') return false;
     if (!door.lock || door.unlocked) return true;
     const { key, flag } = door.lock;
     return (!key || !!this.inventory?.has(key)) && (!flag || !!this.scenario?.flags?.[flag]);
@@ -546,7 +570,7 @@ export class Game {
 
     // extra enemies for scenario B, seeded by room
     const extra = this.scenario.scen.extraEnemies || 0;
-    if (extra > 0 && data.walk) {
+    if (extra > 0 && data.walk && data.id !== 'checkpoint') {
       const a = data.walk[0];
       for (let i = 0; i < extra; i++) {
         const key = `${data.id}:extra:${i}`;
@@ -601,6 +625,15 @@ export class Game {
       if (entry.lastRoom === here) continue;      // on screen: the live enemy owns it
 
       entry.offscreenClock = (entry.offscreenClock ?? 0) + dt;
+      if (key === MORGAN_KEY && entry.downed) {
+        entry.riseTimer = (entry.riseTimer ?? 4) - dt;
+        if (entry.riseTimer <= 0) {
+          entry.downed = false;
+          entry.alive = true;
+          entry.hasRisen = true;
+          entry.hp = (entry.maxHp ?? 62) * 0.55;
+        }
+      }
 
       /* ---- a resting corpse stands up ---- */
       if (!entry.alive && entry.riseAt != null) {
@@ -690,6 +723,7 @@ export class Game {
    * given a short head start penalty so they do not arrive on top of you.
    */
   followPlayerThroughDoor(fromRoom, toRoom, spawnId, usedDoor = null) {
+    if (toRoom === 'checkpoint') return 0;
     const door = usedDoor || this.doorTo(toRoom);
     if (!door) return 0;
     const spawn = { x: door.x, z: door.z };
@@ -959,7 +993,7 @@ export class Game {
       if (keyMissing) {
         this.audio.uiError();
         const def = itemDef(key);
-        this.ui.modal('LOCKED', `The door will not move.<br><br><span style="color:#8d8779">It needs the <b style="color:#e0a32a">${def?.name || key}</b>.</span>`, [{ label: 'CLOSE', value: 'x' }]);
+        this.ui.dialogue('LOCKED', `The door will not move.<br><br><span style="color:#8d8779">It needs the <b style="color:#e0a32a">${def?.name || key}</b>.</span>`, [{ label: 'CLOSE', value: 'x' }]);
         return;
       }
       if (flagMissing) {
@@ -968,7 +1002,7 @@ export class Game {
           stairs_open: 'The stairwell door is barred from the other side. Something in the basement must open it.',
           jail_open: 'The jail gate is chained. The release is somewhere in the east wing.',
         }[flag] || 'It will not open. Not yet.';
-        this.ui.modal('LOCKED', msg, [{ label: 'CLOSE', value: 'x' }]);
+        this.ui.dialogue('LOCKED', msg, [{ label: 'CLOSE', value: 'x' }]);
         return;
       }
       door.unlocked = true;
@@ -1037,13 +1071,13 @@ export class Game {
 
   async usePedestal(p) {
     if (this.medallionsPlaced.has(p.medallion)) {
-      this.toast('That medallion is already set.');
+      this.ui.dialogue('', 'That medallion is already set.');
       return;
     }
     const kind = `${p.medallion}_medallion`;
     if (!this.inventory.has(kind)) {
       this.audio.uiError();
-      this.toast(`The ${p.label} socket is empty.`);
+      this.ui.dialogue('', `The ${p.label} socket is empty.`);
       return;
     }
     this.inventory.remove(kind, 1);
@@ -1059,7 +1093,7 @@ export class Game {
       this.scenario.setFlag('stairs_open', true);
       this.audio.doorSlam();
       this.camera.addShake(0.9);
-      await this.ui.modal('THE CREST OPENS', `The three medallions lock together with a sound like a bolt drawing back.<br><br>
+      await this.ui.dialogue('THE CREST OPENS', `The three medallions lock together with a sound like a bolt drawing back.<br><br>
         <span style="color:#8d8779">Somewhere below the hall, the stairwell unseals. The B1 stairs in the south wall are open.</span>`,
         [{ label: 'GO', value: 'ok' }]);
       this.setObjective('The stairwell is open. Find the parking garage.');
@@ -1075,12 +1109,12 @@ export class Game {
       return;
     }
     this.audio.uiError();
-    await this.ui.modal('VAULT', `The vault wheel is locked. It is released electronically —<br>
+    await this.ui.dialogue('VAULT', `The vault wheel is locked. It is released electronically —<br>
       <span style="color:#8d8779">somewhere in this room there is a switch panel.</span>`, [{ label: 'CLOSE', value: 'x' }]);
   }
 
   async useSwitch(it) {
-    if (this.scenario.flags[it.flag]) { this.toast('The release is already thrown.'); return; }
+    if (this.scenario.flags[it.flag]) { this.ui.dialogue('', 'The release is already thrown.'); return; }
     this.scenario.setFlag(it.flag, true);
     if (it.lampMat) it.lampMat.color.setHex(0x40d080);
     this.audio.itemUse();
@@ -1108,7 +1142,7 @@ export class Game {
   }
 
   async useLocker(it) {
-    if (this.scenario.flags[it.flag]) { this.toast('The locker is empty.'); return; }
+    if (this.scenario.flags[it.flag]) { this.ui.dialogue('', 'The locker is empty.'); return; }
     this.scenario.setFlag(it.flag, true);
     this.audio.doorCreak(0);
     this.giveItem('heart_key', 1);
@@ -1121,7 +1155,7 @@ export class Game {
    * is never worth searching twice.
    */
   async searchDrawer(it) {
-    if (it.searched) { this.audio.uiError(); this.toast('Already searched.'); return; }
+    if (it.searched) { this.audio.uiError(); this.ui.dialogue('', 'Already searched.'); return; }
     it.searched = true;
 
     // pull the faces out, one after another, so it reads as rummaging
@@ -1148,17 +1182,17 @@ export class Game {
         const def = itemDef(c.kind);
         return (c.qty > 1 ? `${c.qty}× ` : '') + (def ? def.name : c.kind);
       }).join('<br>');
-      await this.ui.modal(it.label, `You found:<br><b style="color:#d8d0bd">${names}</b>`,
+      await this.ui.dialogue(it.label, `You found:<br><b style="color:#d8d0bd">${names}</b>`,
         [{ label: 'TAKE', value: 'x' }]);
     } else {
-      this.toast('Nothing but old receipts.');
+      this.ui.dialogue('', 'Nothing but old receipts.');
     }
   }
 
   async useElevator(it) {
     if (this.scenario.flags.elevator_fixed) {
       this.audio.uiSelect();
-      await this.ui.modal('ELEVATOR', 'The car is powered. It only runs between B1 and the parking level.', [{ label: 'CLOSE', value: 'x' }]);
+      await this.ui.dialogue('ELEVATOR', 'The car is powered. It only runs between B1 and the parking level.', [{ label: 'CLOSE', value: 'x' }]);
       return;
     }
     const needs = this.scenario.character === 'leon' ? 'cord' : 'hook';
@@ -1170,7 +1204,7 @@ export class Game {
       this.audio.itemUse();
       this.audio.saveConfirm();
       this.scenario.setFlag('stairs_open', true);
-      await this.ui.modal('SHORTCUT OPEN', `You wire the car.<br><br>
+      await this.ui.dialogue('SHORTCUT OPEN', `You wire the car.<br><br>
         <span style="color:#8d8779">The elevator now runs straight from the parking garage to the main hall —
         a permanent shortcut through the whole west wing.</span>`, [{ label: 'GOOD', value: 'ok' }]);
       this.setObjective('Shortcut open: parking garage ↔ main hall.');
@@ -1178,11 +1212,11 @@ export class Game {
     }
     if (this.inventory.has(alt)) {
       this.audio.uiError();
-      this.toast('That will not fit the coupling.');
+      this.ui.dialogue('', 'That will not fit the coupling.');
       return;
     }
     this.audio.uiError();
-    await this.ui.modal('ELEVATOR', this.scenario.character === 'leon'
+    await this.ui.dialogue('ELEVATOR', this.scenario.character === 'leon'
       ? 'The car has no power. The feed cable has been cut —<br><span style="color:#8d8779">you need an extension cord.</span>'
       : 'The shutter is jammed and the car has no power.<br><span style="color:#8d8779">A lifting hook could force it.</span>',
     [{ label: 'CLOSE', value: 'x' }]);
@@ -1298,7 +1332,7 @@ export class Game {
     if (p.state === 'dead' && !p.hasTurned && !p.turning) this._convergeOnBody(dt, p);
 
     for (const e of this.enemies || []) {
-      if (!e.alive) { if (e.state === 'dead') e.updateDead(dt); continue; }
+      if (!e.alive && !e.downed) { e.updateDead(dt); continue; }
       // a corpse on the floor is not something anything can be aware of
       if (p.state === 'dead' && !p.hasTurned) { e.aware = false; }
       e.update(dt, p, this.walk);
@@ -1668,15 +1702,15 @@ export class Game {
       return { ok: true };
     }
     if (def.category === 'file') {
-      this.ui.modal(def.name, def.desc, [{ label: 'CLOSE', value: 'ok' }]);
+      this.ui.dialogue(def.name, def.desc, [{ label: 'CLOSE', value: 'ok' }]);
       return { ok: true };
     }
     if (def.category === 'medallion') {
-      this.ui.modal(def.name, `${def.desc}<br><br><span style="color:#8d8779">Use it on the matching pedestal in the Main Hall.</span>`, [{ label: 'CLOSE', value: 'ok' }]);
+      this.ui.dialogue(def.name, `${def.desc}<br><br><span style="color:#8d8779">Use it on the matching pedestal in the Main Hall.</span>`, [{ label: 'CLOSE', value: 'ok' }]);
       return { ok: true };
     }
     if (def.category === 'key' || def.category === 'quest') {
-      this.ui.modal(def.name, def.desc, [{ label: 'CLOSE', value: 'ok' }]);
+      this.ui.dialogue(def.name, def.desc, [{ label: 'CLOSE', value: 'ok' }]);
       return { ok: true };
     }
     if (def.category === 'save') { this.toast('Ink ribbons are used at typewriters.'); return { ok: false }; }
@@ -1699,7 +1733,7 @@ export class Game {
 
   refreshHUD() { this.player?.refreshFromInventory?.(); this.ui.refresh(); }
   toast(m, ms) { this.ui.toast(m, ms); }
-  modal(t, b, a) { return this.ui.modal(t, b, a); }
+  modal(t, b, a) { return this.ui.dialogue(t, b, a); }
   flashMessage(t) { this.ui.subtitle(t, 2200); }
   hurtFlash() { this.ui.hurtFlash(); }
   get voiceWho() { return this.scenario?.character === 'claire' ? 'claire' : 'leon'; }
@@ -1861,9 +1895,11 @@ export class Game {
       p.grabbedBy = null;
     }
 
+    this.updateMorganCollapse(dt);
     // enemies
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
+      if (e.morganCollapsing) continue;
       if (playerIsOneOfThem) {
         e.aware = false;
         if (e.state === 'chase' || e.state === 'windup' || e.state === 'attack' ||
@@ -2025,16 +2061,100 @@ export class Game {
       else if (it.type === 'elevator') { prompt = done ? '[E] ELEVATOR — powered' : '[E] ELEVATOR — no power'; action = () => this.useElevator(it); }
     }
 
+    const guide = (zone.guideNpcs || []).find(npc => !npc.dying && dist2(npc.x, npc.z, p.x, p.z) <= npc.radius * npc.radius);
+    if (guide) {
+      prompt = '[E] TALK TO OFFICER MORGAN';
+      action = () => this.talkToGuide();
+    }
     this.ui.setPrompt(prompt || '');
     if (prompt && this.input.take('interact')) action();
     else if (this.atItemBox && this.input.take('itembox')) { this.audio.uiSelect(); this.inventoryUI.show('box'); }
+  }
+
+  removeGuide(npc) {
+    if (!npc) return;
+    npc.figure.root.visible = false;
+    npc.marker.visible = false;
+    npc.dying = true;
+    this.walkZone.walk.removeBlocker(npc.blocker);
+  }
+
+  spawnMorganZombie(npc, collapsing = true) {
+    if (!npc) return;
+    const e = new Enemy(this, 'zombie', npc.x, npc.z, npc.yaw, { variant: 6, feast: false });
+    e.deathKey = MORGAN_KEY;
+    e.alive = false;
+    e.enterDowned(4, { alive: false, restoring: true });
+    // Morgan is already on the floor: the zombie must appear in the same pose.
+    e.deadTime = 0.6;
+    e.updateDowned(0);
+    e.makeFeast = false;
+    e.morganCollapsing = collapsing;
+    e.model.root.visible = !collapsing;
+    this.enemies.push(e);
+    this.scene.add(e.model.root);
+    this.roster.set(MORGAN_KEY, { type: 'zombie', variant: 6, x: e.x, z: e.z, yaw: e.yaw,
+      hp: e.hp, maxHp: e.maxHp, alive: false, downed: true, riseTimer: 4,
+      deadTime: 0.6, homeRoom: 'checkpoint', lastRoom: 'checkpoint' });
+    if (collapsing) {
+      npc.dying = true;
+      npc.marker.visible = false;
+      npc.collapseTime = 0;
+      npc.zombie = e;
+      this.walkZone.walk.removeBlocker(npc.blocker);
+      this.ui.subtitle('Morgan: “I... I was bitten. Get back!”', 3000);
+    }
+  }
+
+  updateMorganCollapse(dt) {
+    for (const npc of this.walkZone?.guideNpcs || []) {
+      if (!npc.zombie) continue;
+      npc.collapseTime += dt;
+      const t = Math.min(1, npc.collapseTime / 1.5);
+      // He is already lying wounded; breathing and movement fade away.
+      npc.figure.rig.rotation.x = -Math.PI / 2 + Math.sin(npc.collapseTime * 5) * 0.025 * (1 - t);
+      npc.figure.rig.position.y = 0.2;
+      npc.figure.armL.rotation.x = -0.4 + Math.sin(npc.collapseTime * 4) * 0.12 * (1 - t);
+      if (t >= 1) {
+        npc.figure.root.visible = false;
+        npc.zombie.model.root.visible = true;
+        npc.zombie.morganCollapsing = false;
+        npc.zombie = null;
+        this.ui.subtitle('Morgan has stopped breathing...', 3000);
+      }
+    }
+  }
+
+  async talkToGuide() {
+    const npc = this.walkZone?.guideNpcs.find(n => !n.dying);
+    if (!npc) return;
+    const scenario = this.scenario;
+    const placed = this.medallionsPlaced.size;
+    const mission = scenario.flags.stairs_open
+      ? 'The B1 stairwell is open. Go through the Main Hall and head for the parking garage.'
+      : `Search the station for the <b>lion, unicorn, and maiden medallions</b>. Bring them to the matching pedestals in the Main Hall to open the B1 stairs. You have placed ${placed} of 3.`;
+    const answer = await this.ui.dialogue('OFFICER MORGAN',
+      `<p>“I was bitten... I don't have much time. Listen carefully.”</p>
+       <p>${mission}</p>
+       <p><b>Getting around:</b> Arrow keys or WASD move and turn; hold <b>Shift</b> to run. Walk up to a door to enter. Press <b>E</b> to talk or use things.</p>
+       <p><b>Survival:</b> Hold <b>R</b> to aim and press <b>F</b> to attack. Open your inventory with <b>I</b>. Walk over supplies to pick them up. Zombies can follow you through doors.</p>
+       <p>“There's a typewriter on the west side of the hall if you need to save. Now go... before I turn.”</p>`,
+      [{ label: 'UNDERSTOOD', value: 'ok' }]);
+    // A cancelled/replaced modal or new run must not affect another room/run.
+    if (answer == null || this.scenario !== scenario || !this.walkZone?.guideNpcs.includes(npc) || npc.dying) return;
+    scenario.setFlag('guide_briefed');
+    scenario.setFlag('morgan_turned');
+    if (this.objective === 'Speak to Officer Morgan, then enter the Main Hall.') {
+      this.setObjective('Enter the Main Hall and find the three medallions.');
+    }
+    this.spawnMorganZombie(npc);
   }
 
   async openTypewriter() {
     const limited = this.difficulty.ribbons && !this.infiniteRibbons;
     this.audio.typewriter();
     if (limited && !this.inventory.has('ink_ribbon')) {
-      await this.ui.modal('TYPEWRITER', 'The ribbon spool is empty.<br><span style="color:#6f6a5e">You need an ink ribbon.</span>', [{ label: 'CLOSE', value: 'x' }]);
+      await this.ui.dialogue('TYPEWRITER', 'The ribbon spool is empty.<br><span style="color:#6f6a5e">You need an ink ribbon.</span>', [{ label: 'CLOSE', value: 'x' }]);
       this.audio.uiError();
       return;
     }
@@ -2063,6 +2183,7 @@ export class Game {
       this.inventory.remove('ink_ribbon', 1);
     }
     this.audio.typewriter();
+    this.stashRoomEnemies();
     const data = this.saves.snapshot(this);
     const ok = SaveSystem.write(slot, data);
     if (ok) {
@@ -2079,6 +2200,8 @@ export class Game {
   async loadSave(slot) {
     const data = SaveSystem.read(slot);
     if (!data) { this.toast('No save in that slot.'); return; }
+    this.disposeRoom();
+    this.roster = new Map(data.morganRoster ? [[MORGAN_KEY, data.morganRoster]] : []);
     this.blood.resetRooms();
     this.difficulty = DIFFICULTIES[data.difficulty] || DIFFICULTIES.standard;
     this.scenario = ScenarioState.deserialize(data.scenario);

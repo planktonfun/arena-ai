@@ -210,6 +210,8 @@ export class InventoryUI {
     this.boxSide = 'player';     // player | storage
     this.el = {
       root: document.getElementById('inventory'),
+      close: document.getElementById('invClose'),
+      boxClose: document.getElementById('boxClose'),
       box: document.getElementById('itembox'),
       grid: document.getElementById('invGrid'),
       preview: document.getElementById('itemPreview'),
@@ -221,6 +223,13 @@ export class InventoryUI {
       boxStorage: document.getElementById('boxStorage'),
       boxCount: document.getElementById('boxCount'),
     };
+    const closePanel = () => {
+      if (!this.open || this.game.ui?.modalOpen) return;
+      this.game.audio.uiBack();
+      this.hide();
+    };
+    this.el.close.addEventListener('click', closePanel);
+    this.el.boxClose.addEventListener('click', closePanel);
     this.el.grid.addEventListener('click', (e) => this._onGridClick(e));
     this.el.actions.addEventListener('click', (e) => this._onActionClick(e));
     this.el.boxPlayer.addEventListener('click', (e) => this._onBoxClick(e, 'player'));
