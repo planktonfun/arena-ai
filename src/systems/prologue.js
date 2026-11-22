@@ -330,6 +330,7 @@ export class Prologue {
 
       // he comes up with the revolver levelled at her
       c.shot({ pos: [-1.8, 1.1, -4.6], look: [1.3, 1.3, -1.4], fov: 56 });
+      c.sfx('ouch', 'hit', 'calloway');
       await c.tween(0.35, (k) => {
         wes.model.rig.position.y = -0.62 * (1 - k);
         wes.model.legL.rotation.x = -1.2 * (1 - k); wes.model.legR.rotation.x = -1.2 * (1 - k);
@@ -535,6 +536,7 @@ export class Prologue {
       c.say('WES', 'That truck isn\'t slowing down—!');     // does not hold the shot
       await c.drive(tanker, -1.4, 34, 2.0, 'linear');
       c.walk(wes, [[2.9, 9.8]], 4.2);
+      c.sfx('ouch', 'big', 'calloway');                    // he dives clear
       await c.drive(tanker, -1.4, 20.4, 0.75, 'linear');
 
       // impact

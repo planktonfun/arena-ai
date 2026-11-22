@@ -24,6 +24,9 @@ const SAMPLE_FILES = {
   ambientHall: 'sounds/Background Music/indoors2.mp3',
 };
 
+/** character id -> recorded hurt/death clip set (see SAMPLE_FILES) */
+const VOICE_SETS = { leon: 'leo', claire: 'claire', hale: 'claire', calloway: 'leo' };
+
 export class AudioEngine {
   constructor() {
     this.ctx = null;
@@ -813,13 +816,14 @@ export class AudioEngine {
   ouch(kind = 'hit', who = null) {
     if (!this.ready) return;
     const W = who || this.who || 'leon';
-    // recorded voice sets exist only for the station leads
-    if (['hit', 'big', 'bite', 'death'].includes(kind) && (W === 'leon' || W === 'claire')) {
-      const voice = W === 'claire' ? 'claire' : 'leo';
+    // which recorded hurt/death set each character uses:
+    // Nora Hale shares the 'claire' clips, Wes Calloway the 'leo' clips
+    const voice = VOICE_SETS[W];
+    if (['hit', 'big', 'bite', 'death'].includes(kind) && voice) {
       const sample = kind === 'death' ? `${voice}Death` : `${voice}Hurt${Math.floor(Math.random() * 3) + 1}`;
       if (this._playSample(sample, { bus: 'sfx' })) return;
     }
-    const base = W === 'claire' ? 232 : W === 'hale' ? 214 : 168;
+    const base = W === 'claire' ? 232 : W === 'hale' ? 214 : W === 'calloway' ? 150 : 168;
     const fmt = (freq, dur, gain, slide = 1, fm2 = 2.4) => {
       // glottal source -> two formant bandpasses = a breathy "uh/ah"
       const t = this.ctx.currentTime;
