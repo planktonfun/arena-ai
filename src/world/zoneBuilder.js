@@ -630,7 +630,7 @@ export class ZoneInstance {
     m.position.set(p.x, 0.48, p.z);
     m.rotation.y = Math.random() * 0.6;
     this.group.add(m);
-    this.walk.addBlockerRect(p.x - 0.5, p.z - 0.5, p.x + 0.5, p.z + 0.5);
+    this.walk.addBlockerRect(p.x - 0.5, p.z - 0.5, p.x + 0.5, p.z + 0.5).low = true;
   }
 
   /**
@@ -772,7 +772,7 @@ export class ZoneInstance {
     const top = this.box(p.w + 0.1, 0.08, p.d + 0.1, 'concrete', { repeat: [2, 1] });
     top.position.set(p.x, p.h + 0.04, p.z);
     this.group.add(top);
-    this.walk.addBlockerRect(p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2);
+    this.walk.addBlockerRect(p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2).low = true;
   }
 
   pTypewriter(p) {
@@ -1157,7 +1157,8 @@ export class ZoneInstance {
     g.position.set(p.x, 0, p.z);
     g.rotation.y = p.yaw || 0;
     this.group.add(g);
-    this.walk.addBlockerRect(p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2);
+    /* waist-high: blocks walking, not bullets or sight (see Walkmesh.segmentBlocked) */
+    this.walk.addBlockerRect(p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2).low = true;
   }
 
   pBench(p) {
@@ -1176,7 +1177,7 @@ export class ZoneInstance {
     g.position.set(p.x, 0, p.z);
     g.rotation.y = p.yaw || 0;
     this.group.add(g);
-    this.walk.addBlockerRect(p.x - 1.1, p.z - 0.4, p.x + 1.1, p.z + 0.4);
+    this.walk.addBlockerRect(p.x - 1.1, p.z - 0.4, p.x + 1.1, p.z + 0.4).low = true;
   }
 
   pBoardedWindow(p) {
@@ -1250,7 +1251,7 @@ export class ZoneInstance {
     }
     g.position.set(p.x, 0, p.z);
     this.group.add(g);
-    this.walk.addBlockerRect(p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2);
+    this.walk.addBlockerRect(p.x - p.w / 2, p.z - p.d / 2, p.x + p.w / 2, p.z + p.d / 2).low = true;
   }
 
   /**
@@ -1599,7 +1600,7 @@ export class ZoneInstance {
     g.position.set(p.x, 0, p.z);
     g.rotation.y = p.yaw || 0;
     this.group.add(g);
-    this.walk.addBlockerRect(p.x - 0.55, p.z - 1.1, p.x + 0.55, p.z + 1.1);
+    this.walk.addBlockerRect(p.x - 0.55, p.z - 1.1, p.x + 0.55, p.z + 1.1).low = true;
   }
 
   pFilmPoster(p) {
@@ -1664,7 +1665,8 @@ export class ZoneInstance {
     g.position.set(p.x, 0, p.z);
     g.rotation.y = p.yaw || 0;
     this.group.add(g);
-    this.walk.addBlockerRect(p.x - 0.45, p.z - 0.45, p.x + 0.45, p.z + 0.45);
+    const blk = this.walk.addBlockerRect(p.x - 0.45, p.z - 0.45, p.x + 0.45, p.z + 0.45);
+    if (stack < 2) blk.low = true;          // a single washer is waist-high; stacked dryers are not
     return g;
   }
 
@@ -1863,7 +1865,7 @@ export class ZoneInstance {
     g.position.set(p.x, 0, p.z);
     g.rotation.y = p.yaw || 0;
     this.group.add(g);
-    this.walk.addBlockerRect(p.x - 1.4, p.z - 0.8, p.x + 1.4, p.z + 0.8);
+    this.walk.addBlockerRect(p.x - 1.4, p.z - 0.8, p.x + 1.4, p.z + 0.8).low = true;
     this.interactables = this.interactables || [];
     this.interactables.push({
       type: 'generator', id: p.id || 'generator', x: p.ax ?? p.x, z: p.az ?? (p.z + 1.3), radius: 1.6,
