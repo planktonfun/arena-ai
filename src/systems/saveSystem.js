@@ -162,6 +162,7 @@ export class SaveSystem {
       itemBox: game.itemBox.serialize(),
       taken: [...game.takenItems],
       enemiesDead: [...game.enemiesDead],
+      morganRoster: game.roster?.get('checkpoint:officer_morgan') || null,
       stats: { ...game.stats },
       label: `${game.rooms[game.state.roomId]?.name || game.state.roomId} · ${sc.char.name.split(' ')[0]} ${sc.scenario.toUpperCase()} · ${fmtPlay(game.playTime)}`,
     };

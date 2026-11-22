@@ -178,6 +178,19 @@ export class Enemy {
       this.damage(6 * dt, { silent: true, noStagger: true, type: 'acid' });
     }
 
+    // Damage-over-time can kill during this very update. Do not let perception
+    // or the standing animation overwrite the newly-dead pose afterwards.
+    if (!this.alive && !this.downed) { this.updateDead(dt); return; }
+    // The corpse/rising state machine owns the pose until it is on its feet.
+    // Feeding, perception and the walking gait must not run over it.
+    if (this.downed) {
+      if (this.state === 'reviving') this.updateRising(dt, walk);
+      else this.updateDowned(dt);
+      this.model.root.position.set(this.x, 0, this.z);
+      this.model.root.rotation.y = this.yaw;
+      return;
+    }
+
     const dx = player.x - this.x;
     const dz = player.z - this.z;
     const dist = Math.hypot(dx, dz);
@@ -574,7 +587,7 @@ export class Enemy {
         // blood comes out — aimed away from the zombie, off the victim's throat
         const ax = Math.sin(this.yaw), az = Math.cos(this.yaw);
         this.game.blood?.spray(player.x + ax * 0.25, 1.28, player.z + az * 0.25, {
-          count: 9, power: 1.05, dirX: ax * 0.6, dirZ: az * 0.6,
+          impact: true, count: 16, power: 1.2, dirX: ax * 0.6, dirZ: az * 0.6,
         });
         this.game.blood?.addPuddle(player.x, player.z, 0.42, { grow: 1.15, opacity: 0.75 });
         this.game.camera.addShake(0.16);
@@ -780,6 +793,8 @@ export class Enemy {
 
   enterDowned(seconds = 4, opts = {}) {
     this.downed = true;
+    // A body cannot begin a new feeding scene when it gets back up.
+    this.makeFeast = false;
     this._fallSoundPlayed = !!opts.restoring;
     // A knocked-down LIVING zombie keeps its wounds. Only a body that was dead
     // and is now getting back up comes back at partial health.
@@ -1012,7 +1027,20 @@ export class Enemy {
   damage(amount, opts = {}) {
     if (!this.alive) return;
     this.hp -= amount;
-    this.hitFlash = 1;
+    if (this.type !== 'zombie') this.hitFlash = 1;
+    if (this.type === 'zombie' && !opts.silent && amount > 0) {
+      const point = opts.point;
+      const player = this.game.player;
+      const dx = this.x - (player?.x ?? this.x);
+      const dz = this.z - (player?.z ?? this.z);
+      const length = Math.hypot(dx, dz) || 1;
+      this.game.blood?.spray(point?.x ?? this.x, point?.y ?? this.hitY, point?.z ?? this.z, {
+        impact: true,
+        count: Math.min(24, Math.max(16, Math.ceil(amount / 2))),
+        power: Math.min(1.7, 1.1 + amount / 100),
+        dirX: dx / length * 1.2, dirZ: dz / length * 1.2,
+      });
+    }
     if (!opts.silent) this.aware = true;
     if (!opts.silent && this.blind) this.alertness = 1;   // being shot tells it exactly where you are
 
@@ -1033,7 +1061,7 @@ export class Enemy {
       this.stagger = 0.12;
     }
 
-    if (!opts.silent) {
+    if (!opts.silent && this.type !== 'zombie') {
       this.game.fx.smoke.spawn(this.x, this.hitY, this.z, { scale: 0.45, life: 0.7, color: 0x6a0d0b, opacity: 0.6, vy: 0.4, spread: 0.3 });
     }
     if (this.hp <= 0) this.kill(opts);
@@ -1041,8 +1069,11 @@ export class Enemy {
 
   kill(opts = {}) {
     this.alive = false;
+    this.downed = false;
+    this.knockedDown = false;
     this.deadTime = 0;
     this.state = 'dead';
+    if (this.game.player?.grabbedBy === this) this.game.player.releaseGrab(false);
     this._fallSoundPlayed = false;
     this.stoppedFeeding = !!this.feedingOn;
     this.stopFeeding();
@@ -1313,7 +1344,7 @@ export class Enemy {
     }
 
     // hit flash
-    if (this.hitFlash > 0) {
+    if (this.type !== 'zombie' && this.hitFlash > 0) {
       const f = this.hitFlash;
       m.root.traverse((o) => {
         if (o.isMesh && o.material && o.material.emissive) o.material.emissive.setRGB(f * 0.6, f * 0.06, f * 0.06);

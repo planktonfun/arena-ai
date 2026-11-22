@@ -295,6 +295,7 @@ export class FlashPool {
    ============================================================ */
 
 const _splatCache = new Map();
+let _impactBloodTex = null;
 function splatTex(renderer, seed) {
   const key = seed % 5;
   if (!_splatCache.has(key)) {
@@ -366,6 +367,7 @@ export class BloodSystem {
     this.beads = [];      // screen-space drips      { el, life }
     this.screen = null;
     this.maxPools = 70;
+    this.maxDrops = 240;
     this.roomCache = new Map();
     /* the trail layer: cheap beads left by anything bleeding as it walks */
     this.trail = [];
@@ -476,25 +478,36 @@ export class BloodSystem {
   }
 
   /* ---- spray ------------------------------------------------------------ */
-  spray(x, y, z, { count = 10, power = 1, dirX = 0, dirZ = 0 } = {}) {
+  spray(x, y, z, { count = 10, power = 1, dirX = 0, dirZ = 0, impact = false } = {}) {
     const renderer = this.game.renderer;
-    const tex = splatTex(renderer, Math.floor(Math.random() * 5));
+    if (impact && !_impactBloodTex) _impactBloodTex = renderer.textureFromCanvas(T.impactBlood(), { repeat: [1, 1] });
+    const tex = impact ? _impactBloodTex : splatTex(renderer, Math.floor(Math.random() * 5));
+    // Start the burst toward the camera so the hit isn't buried in the model.
+    const camera = this.game.camera?.camera;
+    const toward = impact && camera ? new THREE.Vector3().subVectors(camera.position, new THREE.Vector3(x, y, z)).normalize().multiplyScalar(0.3) : null;
     for (let i = 0; i < count; i++) {
+      // Bound the active particle count during rapid or multi-pellet hits.
+      while (this.drops.length >= (this.maxDrops ?? 240)) {
+        const old = this.drops.shift();
+        this.game.scene.remove(old.mesh);
+        old.geo.dispose(); old.mat.dispose();
+      }
       const geo = new THREE.PlaneGeometry(1, 1);
-      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.95, depthWrite: false });
+      const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.95, depthWrite: false, fog: !impact, toneMapped: !impact });
       const m = new THREE.Mesh(geo, mat);
       const a = Math.random() * Math.PI * 2;
-      m.position.set(x + Math.cos(a) * 0.08, y + (Math.random() - 0.3) * 0.25, z + Math.sin(a) * 0.08);
-      const sz = 0.028 + Math.random() * 0.055;
+      m.position.set(x + Math.cos(a) * 0.08 + (toward?.x || 0), y + (Math.random() - 0.3) * 0.25 + (toward?.y || 0), z + Math.sin(a) * 0.08 + (toward?.z || 0));
+      const sz = impact ? 0.14 + Math.random() * 0.13 : 0.028 + Math.random() * 0.055;
       m.scale.setScalar(sz);
+      if (this.game.camera?.camera) m.quaternion.copy(this.game.camera.camera.quaternion);
       this.game.scene.add(m);
       this.drops.push({
         mesh: m, geo, mat,
         vx: Math.cos(a) * (0.7 + Math.random() * 1.3) * power + dirX,
         vy: 1.1 + Math.random() * 1.5 * power,
         vz: Math.sin(a) * (0.7 + Math.random() * 1.3) * power + dirZ,
-        life: 0.55 + Math.random() * 0.5,
-        maxLife: 1.05,
+        life: impact ? 0.9 + Math.random() * 0.45 : 0.55 + Math.random() * 0.5,
+        maxLife: impact ? 1.35 : 1.05,
         size: sz,
       });
     }
@@ -553,6 +566,7 @@ export class BloodSystem {
       d.mesh.position.x += d.vx * dt;
       d.mesh.position.y += d.vy * dt;
       d.mesh.position.z += d.vz * dt;
+      if (this.game.camera?.camera) d.mesh.quaternion.copy(this.game.camera.camera.quaternion);
       if (d.mesh.position.y <= 0.02) {
         // landed: stain the floor
         this.game.scene.remove(d.mesh);

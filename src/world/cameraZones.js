@@ -239,6 +239,38 @@ export const ROOMS = {
   /* ==========================================================
      1F — MAIN HALL (the hub)
      ========================================================== */
+  // A quiet first room gives new arrivals a safe place to learn the controls.
+  checkpoint: {
+    id: 'checkpoint', name: 'R.P.D. ENTRANCE CHECKPOINT', wing: '1F ENTRANCE',
+    ambience: 'save', sky: 'none',
+    fog: { color: 0x373735, near: 15, far: 35 },
+    ambient: { color: 0xbfb9a4, intensity: 2.6 },
+    hemi: { sky: 0xc3d1d2, ground: 0x51483d, intensity: 1.8 },
+    sun: { color: 0xffddad, intensity: 1.4, pos: [0, 9, 4] },
+    spawn: { x: 0, z: 3.8, yaw: Math.PI },
+    walk: [[-5, -5.5, 5, 5.5, 'stone']],
+    cameras: [
+      { id: 'check_front', region: { x1: -5, z1: 0, x2: 5, z2: 5.5 }, pos: [-4.2, 4.2, 4.8], look: [0, 0.9, 1.0], fov: 80 },
+      { id: 'check_exit', region: { x1: -5, z1: -5.5, x2: 5, z2: 0 }, pos: [4.4, 4.3, 3.9], look: [0, 0.9, -2.7], fov: 75 },
+    ],
+    props: [
+      { type: 'floor', x: 0, z: 0, w: 10.4, d: 11.4, mat: 'marble' },
+      { type: 'wall', x: 0, z: -5.8, w: 11, h: 5, d: 0.6, mat: 'panel' },
+      { type: 'wall', x: -5.3, z: 0, w: 0.6, h: 5, d: 12, mat: 'panel' },
+      { type: 'wall', x: 5.3, z: 0, w: 0.6, h: 5, d: 12, mat: 'panel' },
+      { type: 'wall', x: 0, z: 5.8, w: 11, h: 5, d: 0.6, mat: 'panel' },
+      { type: 'ceiling', x: 0, z: 0, w: 11, d: 12, y: 4.8 },
+      { type: 'rug', x: 0, z: 0, w: 4.0, d: 6.5, mat: 'rug_red' },
+      { type: 'desk', x: 3.4, z: 0.0, w: 2.0, d: 0.9, yaw: 0 },
+      { type: 'bench', x: -3.3, z: 1.2, yaw: Math.PI / 2 },
+      { type: 'lamp', x: 3.7, z: -2.8, indoor: true, warm: true },
+      { type: 'lamp', x: -3.7, z: 3.0, indoor: true },
+      { type: 'guide_npc', id: 'officer_morgan', x: 1.3, z: 2.2, yaw: 0 },
+      { type: 'door', id: 'checkpoint_to_hall', x: 0, z: -5.45, yaw: 0, mat: 'wood', label: 'MAIN HALL', to: { room: 'main_hall', spawn: 'from_checkpoint' } },
+    ],
+    items: [], enemies: [], trigger: null,
+  },
+
   main_hall: {
     id: 'main_hall',
     name: 'R.P.D. MAIN HALL',
@@ -324,6 +356,7 @@ export const ROOMS = {
       { type: 'debris', x: 6.0, z: -8.0 },
       { type: 'crate', x: -10.0, z: 12.0 },
       // doors
+      { type: 'door', id: 'to_checkpoint', x: 0, z: 15.4, yaw: Math.PI, mat: 'wood', label: 'ENTRANCE CHECKPOINT', to: { room: 'checkpoint', spawn: 'from_hall' } },
       { type: 'door', id: 'to_west', x: -11.4, z: 6.0, yaw: -Math.PI / 2, mat: 'wood', label: 'WEST CORRIDOR', to: { room: 'west_corridor', spawn: 'from_hall' } },
       { type: 'door', id: 'to_east', x: 11.4, z: 6.0, yaw: Math.PI / 2, mat: 'wood', label: 'EAST CORRIDOR', to: { room: 'east_corridor', spawn: 'from_hall' } },
       { type: 'door', id: 'to_stairs_b1', x: -9.4, z: 15.4, yaw: Math.PI, mat: 'metal', label: 'B1 STAIRS', to: { room: 'parking', spawn: 'from_hall' }, lock: { flag: 'stairs_open' } },
@@ -884,8 +917,13 @@ export const ROOMS = {
 /* ---------------------------------------------------------- */
 /** spawn points by room + door-spawn id */
 const SPAWNS = {
+  checkpoint: {
+    _default: { x: 0, z: 3.8, yaw: Math.PI },
+    from_hall: { x: 0, z: -3.8, yaw: 0 },
+  },
   main_hall: {
     _default: { x: 0, z: 9.0, yaw: Math.PI },
+    from_checkpoint: { x: 0, z: 13.4, yaw: Math.PI },
     from_west: { x: -9.4, z: 6.0, yaw: Math.PI / 2 },
     from_east: { x: 9.4, z: 6.0, yaw: -Math.PI / 2 },
     from_parking: { x: -9.4, z: 13.6, yaw: Math.PI },

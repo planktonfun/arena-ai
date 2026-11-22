@@ -508,7 +508,7 @@ export class PlayerController {
       // ---- the bite bleeds ----
       const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
       this.game.blood?.spray(this.x, 1.25, this.z, {
-        count: 14, power: 1.15, dirX: -fx * 0.9, dirZ: -fz * 0.9,
+        impact: true, count: 20, power: 1.3, dirX: -fx * 0.9, dirZ: -fz * 0.9,
       });
       // the pool under the pair widens a little with every chomp
       this.game.blood?.bleed(this.x - fx * 0.25, this.z - fz * 0.25, 0.75 + this.grabTimer * 0.22, 2.4);
@@ -797,7 +797,7 @@ export class PlayerController {
       if (dot < 0.6) continue;
       e.damage(w.damage, { source: 'player', type: 'melee', knockback: 0.6 });
       this.game.audio.hitFlesh(0);
-      this.game.fx.sparks(e.x, 0.9, e.z, { color: 0xaa2222, size: 0.4, life: 0.1 });
+      if (e.type !== 'zombie') this.game.fx.sparks(e.x, 0.9, e.z, { color: 0xaa2222, size: 0.4, life: 0.1 });
       break;
     }
   }

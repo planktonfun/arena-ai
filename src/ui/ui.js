@@ -17,6 +17,7 @@ export class UI {
       prompt: $('promptHud'), subtitle: $('subtitle'), toast: $('toast'),
       fade: $('fade'), hurt: $('hurtFlash'), title: $('title'),
       modal: $('modal'), modalTitle: $('modalTitle'), modalBody: $('modalBody'), modalActions: $('modalActions'),
+      dialogue: $('dialogue'), dialogueSpeaker: $('dialogueSpeaker'), dialogueText: $('dialogueText'), dialogueNext: $('dialogueNext'),
       routeHud: $('routeHud'),
       door: $('doorScene'),
       grab: $('grabPrompt'),
@@ -33,6 +34,8 @@ export class UI {
     this._promptText = '';
     this.modalOpen = false;
     this._modalResolve = null;
+    this.dialogueOpen = false;
+    this.el.dialogueNext.addEventListener('click', () => this.advanceDialogue());
     this.titleOpen = true;
   }
 
@@ -281,8 +284,69 @@ export class UI {
     });
   }
 
+  /* Narrative text is paginated to stay readable on the game screen. */
+  dialogue(title, bodyHtml, actions = [{ value: 'ok' }]) {
+    if (this.modalOpen) this.closeModal(null);
+    const plain = document.createElement('div');
+    plain.innerHTML = bodyHtml.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n');
+    const paragraphs = (plain.textContent || '').split(/\n+/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const pages = [];
+    for (const paragraph of paragraphs) {
+      let page = '';
+      for (const word of paragraph.split(' ')) {
+        if (page && page.length + word.length + 1 > 135) { pages.push(page); page = ''; }
+        page += (page ? ' ' : '') + word;
+      }
+      if (page) pages.push(page);
+    }
+    this._dialoguePages = pages.length ? pages : [''];
+    this._dialogueIndex = 0;
+    this._dialogueValue = actions[0]?.value ?? 'ok';
+    this.dialogueOpen = true;
+    this.modalOpen = true; // preserve gameplay pause and interaction guards
+    this.el.dialogueSpeaker.textContent = title || '';
+    this.el.dialogue.classList.remove('hidden');
+    this.setPrompt('');
+    this._showDialoguePage();
+    return new Promise(resolve => { this._dialogueResolve = resolve; });
+  }
+
+  _showDialoguePage() {
+    clearInterval(this._dialogueTimer);
+    const text = this._dialoguePages[this._dialogueIndex];
+    this._dialogueChars = 0;
+    this.el.dialogueText.textContent = '';
+    this.el.dialogueNext.textContent = 'E / ENTER · REVEAL ▾';
+    this._dialogueTimer = setInterval(() => {
+      this._dialogueChars = Math.min(text.length, this._dialogueChars + 1);
+      this.el.dialogueText.textContent = text.slice(0, this._dialogueChars);
+      if (this._dialogueChars >= text.length) {
+        clearInterval(this._dialogueTimer);
+        this.el.dialogueNext.textContent = 'E / ENTER · CONTINUE ▾';
+      }
+    }, 25);
+  }
+
+  advanceDialogue() {
+    if (!this.dialogueOpen) return false;
+    const page = this._dialoguePages[this._dialogueIndex];
+    if (this._dialogueChars < page.length) {
+      clearInterval(this._dialogueTimer);
+      this._dialogueChars = page.length;
+      this.el.dialogueText.textContent = page;
+      this.el.dialogueNext.textContent = 'E / ENTER · CONTINUE ▾';
+    } else if (this._dialogueIndex + 1 < this._dialoguePages.length) {
+      this._dialogueIndex++;
+      this._showDialoguePage();
+    } else {
+      this.closeModal(this._dialogueValue);
+    }
+    return true;
+  }
+
   /* ---------------- modal ---------------- */
   modal(title, bodyHtml, actions = [{ label: 'CLOSE', value: 'ok' }], opts = {}) {
+    if (this.dialogueOpen) this.closeModal(null);
     // 'death-card' pins the box to the bottom centre and makes it translucent
     this.el.modal.classList.toggle('death-card', !!opts.deathCard);
     // if a modal was already awaiting an answer, resolve it as cancelled first,
@@ -343,6 +407,16 @@ export class UI {
 
   closeModal(value) {
     if (!this.modalOpen) return;
+    if (this.dialogueOpen) {
+      clearInterval(this._dialogueTimer);
+      this.dialogueOpen = false;
+      this.modalOpen = false;
+      this.el.dialogue.classList.add('hidden');
+      const resolve = this._dialogueResolve;
+      this._dialogueResolve = null;
+      resolve?.(value);
+      return;
+    }
     this.modalOpen = false;
     this.el.modal.classList.add('hidden');
     this.el.modal.classList.remove('death-card');
@@ -464,22 +538,12 @@ export class UI {
     await game.audio.prepare();
     this.showTitle(false);
     game.startRun({ character: charId, scenario, difficulty, carryover: scenario === 'b' });
-    await game.loadRoom('main_hall', null, {});
+    await game.loadRoom('checkpoint', null, {});
     game.ui.fadeIn(600);
 
     const sc = game.scenario;
-    if (scenario === 'b') {
-      game.ui.subtitle(
-        `${sc.char.name}. Scenario B. Someone already walked these halls — the doors are open and the cabinets are empty.`,
-        6000
-      );
-      game.setObjective(sc.medallionsPlaced.size >= 3
-        ? 'The hall passage is already open. Get to the basement.'
-        : 'Find the medallions the last survivor did not set.');
-    } else {
-      game.ui.subtitle(`${sc.char.name} — Raccoon City, 29 September 1998. The station was supposed to be safe.`, 5600);
-      game.setObjective('Three medallions open the passage beneath the Main Hall.');
-    }
+    game.ui.subtitle(`${sc.char.name} — Raccoon City, 29 September 1998. Talk to the officer before entering the station.`, 6500);
+    game.setObjective('Speak to Officer Morgan, then enter the Main Hall.');
     game.refreshHUD();
   }
 
