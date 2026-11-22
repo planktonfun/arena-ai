@@ -90,6 +90,7 @@ export class Cinematic {
     this.tweens = [];
     this.waits = [];
     this.clearLine();
+    if (g.ui.dialogueOpen) g.ui.closeModal(null);
     this.hideCard();
     this.el.black?.classList.remove('on');
     this.el.root?.classList.remove('on');
@@ -110,6 +111,7 @@ export class Cinematic {
   skip() {
     if (!this.active || !this._skipArmed || this.skipped) return;
     this.skipped = true;
+    if (this.game.ui.dialogueOpen) this.game.ui.closeModal(null);
     // resolve everything in flight; tweens snap to their end state
     for (const t of this.tweens) { t.apply(1); t.resolve(); }
     this.tweens = [];
@@ -225,18 +227,21 @@ export class Cinematic {
 
   /* ---------------- text ---------------- */
 
-  /** a line of dialogue at the bottom of the frame; waits for it to be read */
-  async say(who, text, sec = null) {
+  /**
+   * A line of dialogue in the game's own dialogue box: it types itself out,
+   * E / Enter reveals the rest, and E / Enter again moves on. The scene waits
+   * for the player, exactly like a conversation outside a cutscene.
+   */
+  async say(who, text) {
     if (this.skipped) return;
-    const el = this.el;
-    el.who.textContent = who || '';
-    el.who.style.display = who ? '' : 'none';
-    el.text.textContent = text;
-    el.line.classList.add('on');
-    const dur = sec ?? Math.min(5.5, 1.6 + text.length * 0.045);
-    await this.wait(dur);
-    el.line.classList.remove('on');
-    await this.wait(0.18);
+    const escaped = String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    await this.game.ui.dialogue(who || '', escaped, [{ value: 'ok' }]);
+  }
+
+  /** E / Enter during a scene: advance the open line (Esc skips the scene) */
+  advance() {
+    const ui = this.game.ui;
+    if (ui.dialogueOpen) ui.advanceDialogue();
   }
 
   clearLine() { this.el.line?.classList.remove('on'); }

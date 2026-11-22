@@ -41,9 +41,33 @@ await page.goto('http://localhost:5174/', { waitUntil: 'load' });
 await page.waitForTimeout(1800);
 assert.ok(await page.$('#title button[data-act="prologue"]'), 'title has a PROLOGUE button');
 
+/* ---- 0. a station run first: its survivor must not linger in the prologue ---- */
+await page.evaluate(async () => { const g = window.game; await g.ui.beginRun(g, 'claire', 'a', 'standard'); });
+await page.waitForTimeout(800);
+await page.evaluate(() => window.game.toTitle());
+
 /* ---- 1. arrivals ---- */
 await page.evaluate(() => { window.game.prologue.begin(); });
 await waitFor(() => window.game.cine.active, 8000, 'arrivals start');
+const leftovers = await page.evaluate(() => {
+  let n = 0;
+  window.game.scene.traverse((o) => { if (o.isMesh && o.material?.color?.getHex() === 0x9e3630) n++; });
+  return n;
+});
+assert.equal(leftovers, 0, 'no previous survivor left in the scene');
+
+// cutscene lines use the typewriter dialogue box and wait for E / Enter
+await waitFor(() => window.game.ui.dialogueOpen, 20000, 'first cutscene line');
+const line1 = await page.evaluate(() => document.getElementById('dialogueText').textContent);
+await page.waitForTimeout(150);
+const typing = await page.evaluate(() => document.getElementById('dialogueText').textContent.length);
+assert.ok(typing < 60, 'line types itself out');
+await page.keyboard.press('Enter');                      // reveal
+await page.keyboard.press('Enter');                      // next
+await page.waitForTimeout(300);
+const line2 = await page.evaluate(() => document.getElementById('dialogueText').textContent);
+assert.equal(await page.evaluate(() => window.game.cine.active), true, 'Enter does not skip the scene');
+assert.notEqual(line1, line2, 'dialogue advanced');
 await page.waitForTimeout(1200); await shot('01-card');
 await page.waitForTimeout(4200); await shot('02-cruiser');
 await page.waitForTimeout(3200); await shot('03-nora');

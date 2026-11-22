@@ -58,8 +58,6 @@ export const PROLOGUE_ROOMS = {
       { type: 'door', id: 'to_laundromat', x: 2.0, z: -6.1, yaw: 0, mat: 'wood', label: 'SUDS & SPIN LAUNDROMAT', to: { room: 'pr_laundromat', spawn: 'from_street' } },
       // a hedge-line of debris along the south verge keeps the road a corridor
       { type: 'wall', x: -1, z: 6.6, w: 30, h: 0.9, d: 0.5, mat: 'concrete' },
-      { type: 'wall', x: -14.4, z: 0, w: 0.5, h: 0.9, d: 13, mat: 'concrete' },
-      { type: 'wall', x: 12.4, z: 0, w: 0.5, h: 0.9, d: 13, mat: 'concrete' },
       { type: 'lamp', x: -10.5, z: -2.4 },
       { type: 'lamp', x: 0.5, z: -2.4, broken: true },
       { type: 'lamp', x: 9.0, z: -2.4 },

@@ -120,7 +120,11 @@ export class Game {
       if (this.cine?.active) {
         if (['cancel', 'interact', 'confirm', 'pause'].includes(action)) {
           ev?.preventDefault?.();
-          if (!ev?.repeat) this.cine.skip();
+          if (!ev?.repeat) {
+            // E / Enter read the dialogue; Esc / P skip the whole scene
+            if ((action === 'interact' || action === 'confirm') && this.ui.dialogueOpen) this.cine.advance();
+            else this.cine.skip();
+          }
           this.input.pressed.clear();
         }
         return true;

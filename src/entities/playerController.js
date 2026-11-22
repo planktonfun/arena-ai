@@ -1502,5 +1502,10 @@ export class PlayerController {
     }
   }
 
-  dispose() { this.rig.dispose(); }
+  dispose() {
+    // take the model out of the scene too, or a previous run's survivor is
+    // left standing wherever they were when the run ended
+    this.mesh?.parent?.remove(this.mesh);
+    this.rig.dispose();
+  }
 }
