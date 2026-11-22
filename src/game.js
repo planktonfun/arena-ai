@@ -20,6 +20,8 @@ import { SaveSystem, DIFFICULTIES, fmtPlay } from './systems/saveSystem.js';
 import { UI } from './ui/ui.js';
 import { DebugPanel } from './ui/debug.js';
 import { clamp, dist2 } from './core/utils.js';
+import { Cinematic } from './systems/cinematic.js';
+import { Prologue } from './systems/prologue.js';
 
 const MORGAN_KEY = 'checkpoint:officer_morgan';
 
@@ -103,6 +105,8 @@ export class Game {
 
     this.EnemyClass = Enemy;
     this.debug = new DebugPanel(this);
+    this.cine = new Cinematic(this);
+    this.prologue = new Prologue(this);
 
     /* ---- the universal escape hatch ----
        A modal used to be a trap. `update()` early-returns while one is open, so
@@ -112,6 +116,15 @@ export class Game {
        keydown itself, before any of that early-return logic.
        ESC / E / Enter / P all dismiss the front-most modal. */
     this.input.setKeyHook((action, ev) => {
+      // a cutscene owns the keyboard; any confirm/back key skips it
+      if (this.cine?.active) {
+        if (['cancel', 'interact', 'confirm', 'pause'].includes(action)) {
+          ev?.preventDefault?.();
+          if (!ev?.repeat) this.cine.skip();
+          this.input.pressed.clear();
+        }
+        return true;
+      }
       // dead on the floor: ESC offers the retry/title card, but the body keeps
       // lying there and can still turn while the card is up
       if (!this.ui.modalOpen && action === 'cancel' && this.player?.state === 'dead' && this.running) {
@@ -205,6 +218,7 @@ export class Game {
      RUN SETUP
      ========================================================== */
   startRun({ character = 'leon', scenario = 'a', difficulty = 'standard', carryover = true, fresh = true } = {}) {
+    this.prologue?.reset();
     this.disposeRoom();
     this.blood.resetRooms();
     this.difficulty = DIFFICULTIES[difficulty] || DIFFICULTIES.standard;
@@ -336,9 +350,12 @@ export class Game {
     this.audio.stopRpdAmbience();
     this.audio.rpdAmbience(data.ambience || 'hall');
 
+    // prologue set dressing (vehicles, the drawbridge, Wes) for this room
+    this.prologue?.onRoomLoaded(roomId);
+
     if (data.objective) this.setObjective(data.objective);
     this.refreshHUD();
-    this.ui.showHUD(true);
+    this.ui.showHUD(!this.cine?.active);
   }
 
   /* ==========================================================
@@ -507,6 +524,8 @@ export class Game {
   }
 
   _doorPassable(door) {
+    // scripted exits (and doors to rooms that do not exist) are not for zombies
+    if (door.to?.cinematic || !this.rooms[door.to?.room]) return false;
     // The starting checkpoint is a safe briefing room, not a horde spawn.
     if (door.to?.room === 'checkpoint') return false;
     if (!door.lock || door.unlocked) return true;
@@ -1001,11 +1020,19 @@ export class Game {
         const msg = {
           stairs_open: 'The stairwell door is barred from the other side. Something in the basement must open it.',
           jail_open: 'The jail gate is chained. The release is somewhere in the east wing.',
+          pr_wave_clear: 'Not with them at the door — and not without Wes.',
         }[flag] || 'It will not open. Not yet.';
         this.ui.dialogue('LOCKED', msg, [{ label: 'CLOSE', value: 'x' }]);
         return;
       }
       door.unlocked = true;
+    }
+
+    // a scripted door plays a scene instead of loading a room
+    if (door.to?.cinematic) {
+      door.armed = false;
+      this.prologue.special(door);
+      return;
     }
 
     this.transitioning = true;
@@ -1051,6 +1078,7 @@ export class Game {
       this.audio.doorSlam();
     }
     if (this.scenario.flags.vaccine_taken) this.checkEndings();
+    this.prologue?.onArrive(this.state.roomId);
   }
 
   /* ==========================================================
@@ -1575,6 +1603,7 @@ export class Game {
   }
 
   toTitle() {
+    this.prologue?.reset();
     this.disposeRoom();
     this.running = false;
     this.ui.showHUD(false);
@@ -1736,7 +1765,10 @@ export class Game {
   modal(t, b, a) { return this.ui.dialogue(t, b, a); }
   flashMessage(t) { this.ui.subtitle(t, 2200); }
   hurtFlash() { this.ui.hurtFlash(); }
-  get voiceWho() { return this.scenario?.character === 'claire' ? 'claire' : 'leon'; }
+  get voiceWho() {
+    const c = this.scenario?.character;
+    return c === 'claire' || c === 'hale' ? c : 'leon';
+  }
   setObjective(t) { this.objective = t; this.ui.refresh(); }
 
   /* ==========================================================
@@ -1797,6 +1829,18 @@ export class Game {
       // the world keeps breathing around the body
       this._deadStep(dt);
       this.camera.update(this.player?.position || new THREE.Vector3(), dt);
+      return;
+    }
+
+    /* ---- cutscene: the director drives the camera, the world is frozen ---- */
+    if (this.cine.active) {
+      this.cine.update(dt);
+      this.walkZone?.update(dt, this.camera.camera, this.clockT);
+      this.fx.smoke.update(dt);
+      this.fx.flashPool.update(dt);
+      this.blood?.update(dt);
+      this.player?.animate?.(dt, 0);
+      this.input.endFrame();
       return;
     }
 
@@ -1873,6 +1917,7 @@ export class Game {
     this._lastPos = { x: p.x, z: p.z };
 
     this._worldStep(dt, { playerDriven: true });
+    this.prologue.update(dt);
     this.ui.refresh();
     this.input.endFrame();
   }
@@ -2200,6 +2245,7 @@ export class Game {
   async loadSave(slot) {
     const data = SaveSystem.read(slot);
     if (!data) { this.toast('No save in that slot.'); return; }
+    this.prologue?.reset();
     this.disposeRoom();
     this.roster = new Map(data.morganRoster ? [[MORGAN_KEY, data.morganRoster]] : []);
     this.blood.resetRooms();
@@ -2291,6 +2337,7 @@ export class Game {
 
   onTitleAction(act) {
     if (act === 'new') this.ui.showScenarioSelect(this);
+    else if (act === 'prologue') this.prologue.begin();
     else if (act === 'load') this.ui.showLoadMenu(this);
     else if (act === 'options') this.ui.showOptions(this);
     else if (act === 'wipe') this.ui.confirmWipeSaves(this);

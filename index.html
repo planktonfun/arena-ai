@@ -61,6 +61,18 @@
     <button id="dialogueNext" type="button" aria-label="Continue dialogue">E / ENTER · CONTINUE ▾</button>
   </div>
 
+  <!-- ============ CUTSCENE ============
+       Letterbox bars, a line of dialogue, and centred title cards. The 3D
+       scene keeps rendering underneath; src/systems/cinematic.js drives it. -->
+  <div id="cine" class="hidden" aria-live="polite">
+    <div id="cineBlack"></div>
+    <div class="cine-bar cine-top"></div>
+    <div class="cine-bar cine-bottom"></div>
+    <div id="cineCard"><div id="cineCardTitle"></div><div id="cineCardSub"></div></div>
+    <div id="cineLine"><span id="cineWho"></span><span id="cineText"></span></div>
+    <div id="cineSkip">ENTER / ESC · SKIP</div>
+  </div>
+
   <!-- ============ TITLE ============ -->
   <div id="title" class="overlay">
     <div class="title-glow"></div>
@@ -71,6 +83,7 @@
     </div>
     <div class="title-menu">
       <button data-act="new">NEW GAME</button>
+      <button data-act="prologue">PROLOGUE — HOLLOW CREEK</button>
       <button data-act="load">CONTINUE</button>
       <button data-act="zap" disabled>CONTINUE THE OTHER ROUTE</button>
       <button data-act="options">OPTIONS</button>

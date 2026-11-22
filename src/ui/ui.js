@@ -61,8 +61,13 @@ export class UI {
 
     if (this.el.routeHud) {
       const sc = this.game.scenario;
-      this.el.routeHud.textContent = `${sc.char.name.split(' ')[0]} · ${SCENARIOS[sc.scenario].label}`;
-      this.el.routeHud.style.color = sc.scenario === 'b' ? '#d2312c' : '#7dfab0';
+      if (this.game.prologue?.active) {
+        this.el.routeHud.textContent = `${sc.char.name.split(' ')[0]} · PROLOGUE`;
+        this.el.routeHud.style.color = '#e0a32a';
+      } else {
+        this.el.routeHud.textContent = `${sc.char.name.split(' ')[0]} · ${SCENARIOS[sc.scenario].label}`;
+        this.el.routeHud.style.color = sc.scenario === 'b' ? '#d2312c' : '#7dfab0';
+      }
     }
   }
 

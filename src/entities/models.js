@@ -162,6 +162,11 @@ const PLAYER_LOOKS = {
     skin: 0xe6c0a0, torso: 0x9e3630, legs: 0x262832, hair: 0x74341a,
     scale: 0.95, bulk: 0.9, feminine: true,
   },
+  // Deputy Nora Hale — tan county uniform shirt, olive trousers
+  hale: {
+    skin: 0xb88a6a, torso: 0x9a8656, legs: 0x3e3a2a, hair: 0x1e1610,
+    scale: 0.97, bulk: 0.94, feminine: true,
+  },
 };
 
 export function makePlayer(character = 'leon') {
@@ -223,6 +228,36 @@ export function makePlayer(character = 'leon') {
       cuff.position.y = -0.3;
       arm.userData.fore.add(cuff);
     }
+  } else if (character === 'hale') {
+    /* ---------------- DEPUTY NORA HALE ----------------
+       Tan uniform shirt with dark epaulettes, a gold star on the chest,
+       a duty belt, and a short dark bob. Hatless: she left it in the car. */
+    for (const side of [-1, 1]) {
+      const ep = box(0.14, 0.04, 0.22, 0x4a3e26);
+      ep.position.set(side * 0.2, h.hipY + 0.6, 0);
+      h.rig.add(ep);
+      const pocket = box(0.11, 0.1, 0.02, 0x86733f);
+      pocket.position.set(side * 0.1, h.hipY + 0.42, 0.14);
+      h.rig.add(pocket);
+    }
+    const star = box(0.07, 0.07, 0.02, 0xe0b830);
+    star.position.set(-0.1, h.hipY + 0.5, 0.15);
+    h.rig.add(star);
+    const belt = box(0.46, 0.09, 0.3, 0x1a1712);
+    belt.position.y = h.hipY + 0.04;
+    h.rig.add(belt);
+    const holster = box(0.11, 0.2, 0.1, 0x1a1712);
+    holster.position.set(0.24, h.hipY - 0.06, 0.02);
+    h.rig.add(holster);
+    const radio = box(0.07, 0.12, 0.06, 0x101012);
+    radio.position.set(-0.2, h.hipY + 0.55, 0.12);
+    h.rig.add(radio);
+    // short bob: side panels to the jaw line
+    for (const sx of [-1, 1]) {
+      const side = box(0.05, 0.2, 0.22, 0x1e1610);
+      side.position.set(sx * 0.135, h.head.position.y - 0.02, -0.03);
+      h.rig.add(side);
+    }
   } else {
     /* ---------------- LEON S. KENNEDY ---------------- */
     // shoulder pads
@@ -281,6 +316,45 @@ export function makePlayer(character = 'leon') {
   h.muzzle = muzzle;
   h.spot = spot;
   h.character = character;
+  return h;
+}
+
+/* ------------------------------------------------------------------ */
+/* WES CALLOWAY — long-haul trucker, Hollow Creek prologue NPC          */
+/* ------------------------------------------------------------------ */
+export function makeTrucker() {
+  const h = makeHumanoid({
+    skin: 0xb08068, torso: 0x7a3024, legs: 0x2c3a54, hair: 0x5a4a3a,
+    scale: 1.03, bulk: 1.14, feminine: false,
+  });
+  // flannel check: darker bands across the chest
+  for (let i = 0; i < 3; i++) {
+    const band = box(0.54, 0.05, 0.31, 0x4a1a14);
+    band.position.y = h.hipY + 0.16 + i * 0.18;
+    h.rig.add(band);
+  }
+  // trucker cap with a forward bill
+  const cap = box(0.31, 0.08, 0.31, 0x2a4a3a);
+  cap.position.set(0, h.head.position.y + 0.19, 0);
+  h.rig.add(cap);
+  const bill = box(0.28, 0.03, 0.16, 0x2a4a3a);
+  bill.position.set(0, h.head.position.y + 0.16, 0.2);
+  h.rig.add(bill);
+  // beard
+  const beard = box(0.24, 0.1, 0.06, 0x5a4a3a);
+  beard.position.set(0, h.head.position.y - 0.1, 0.13);
+  h.rig.add(beard);
+  // tire iron in the right hand
+  const iron = new THREE.Group();
+  const shaft = box(0.04, 0.62, 0.04, 0x55585c);
+  shaft.position.y = -0.28;
+  const lug = box(0.12, 0.05, 0.05, 0x55585c);
+  lug.position.y = -0.58;
+  iron.add(shaft, lug);
+  iron.position.set(0, -0.36, 0.04);
+  h.armR.userData.fore.add(iron);
+  h.weapon = iron;
+  h.character = 'calloway';
   return h;
 }
 

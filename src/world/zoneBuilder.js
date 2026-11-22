@@ -7,6 +7,7 @@ import { T } from './textures.js';
 import { Walkmesh } from './walkmesh.js';
 import { Flame, EmberField } from './effects.js';
 import { makeHumanoid } from '../entities/models.js';
+import { VEHICLE_BUILDERS } from './vehicles.js';
 
 const MAT_ALIASES = {
   brick: T.brick, concrete: T.concrete, tile: T.tile, wood: T.wood,
@@ -224,6 +225,11 @@ export class ZoneInstance {
       case 'centrifuge': return this.pCentrifuge(p);
       case 'gurney': return this.pGurney(p);
       case 'filmPoster': return this.pFilmPoster(p);
+      // ---- Hollow Creek prologue ----
+      case 'washer': return this.pWasher(p);
+      case 'neonSign': return this.pNeonSign(p);
+      case 'vehicle': return this.pVehicle(p);
+      case 'water': return this.pWater(p);
       default: return null;
     }
   }
@@ -1607,8 +1613,117 @@ export class ZoneInstance {
   }
 
   /* ---------------- runtime ---------------- */
+  /* ---------------- Hollow Creek prologue props ---------------- */
+
+  /** coin-op washer, or a stacked pair of dryers with `stack: 2` */
+  pWasher(p) {
+    const g = new THREE.Group();
+    const stack = p.stack || 1;
+    const unitH = stack > 1 ? 0.86 : 0.95;
+    const shell = this.renderer.surface({ color: p.tint ?? 0xd6d3c8 });
+    const dark = this.renderer.surface({ color: 0x1a2026 });
+    const rim = this.renderer.surface({ color: 0x8a8e90 });
+    const doorGeo = new THREE.CircleGeometry(0.24, 10);
+    const rimGeo = new THREE.RingGeometry(0.24, 0.3, 10);
+    this._disposables.push(shell, dark, rim, doorGeo, rimGeo);
+    for (let i = 0; i < stack; i++) {
+      const y0 = i * unitH;
+      const body = this.box(0.8, unitH - 0.02, 0.74, 'metal', { tint: p.tint ?? 0xd6d3c8, repeat: [1, 1] });
+      body.material = shell;
+      body.position.y = y0 + unitH / 2;
+      g.add(body);
+      const door = new THREE.Mesh(doorGeo, dark);
+      door.position.set(0, y0 + unitH * 0.48, 0.375);
+      const ring = new THREE.Mesh(rimGeo, rim);
+      ring.position.copy(door.position); ring.position.z += 0.002;
+      g.add(door, ring);
+      const panel = this.box(0.76, 0.1, 0.02, 'metal');
+      panel.material = rim;
+      panel.position.set(0, y0 + unitH - 0.1, 0.375);
+      g.add(panel);
+    }
+    g.position.set(p.x, 0, p.z);
+    g.rotation.y = p.yaw || 0;
+    this.group.add(g);
+    this.walk.addBlockerRect(p.x - 0.45, p.z - 0.45, p.x + 0.45, p.z + 0.45);
+    return g;
+  }
+
+  /** a lit storefront / road sign drawn from text, faces +Z rotated by yaw */
+  pNeonSign(p) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = p.bg || '#0a0c0e';
+    ctx.fillRect(0, 0, 256, 64);
+    ctx.strokeStyle = p.color || '#ff5a8a';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(4, 4, 248, 56);
+    ctx.fillStyle = p.color || '#ff5a8a';
+    ctx.font = `bold ${p.font || 26}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const lines = String(p.text || '').split('\n');
+    lines.forEach((ln, i) => ctx.fillText(ln, 128, 32 + (i - (lines.length - 1) / 2) * 24));
+    const tex = this.renderer.textureFromCanvas(c, { repeat: [1, 1], wrap: THREE.ClampToEdgeWrapping });
+    const mat = p.lit === false ? this.renderer.surface({ map: tex }) : this.renderer.glow({ map: tex, color: 0xffffff });
+    const w = p.w || 3, h = p.h || w / 4;
+    const geo = new THREE.PlaneGeometry(w, h);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(p.x, p.y ?? 3.2, p.z);
+    m.rotation.y = p.yaw || 0;
+    this.group.add(m);
+    this._disposables.push(tex, mat, geo);
+    if (p.post) {
+      const post = this.box(0.12, p.y ?? 2, 0.12, 'metal');
+      post.position.set(p.x, (p.y ?? 2) / 2 - h / 2, p.z - 0.05);
+      this.group.add(post);
+    }
+    if (p.lit !== false && p.light !== false) {
+      const col = new THREE.Color(p.color || '#ff5a8a').getHex();
+      this.addPointLight(col, p.lightI ?? 1.6, 7, p.x, (p.y ?? 3.2) - 0.4, p.z + 0.8 * Math.cos(p.yaw || 0));
+    }
+    return m;
+  }
+
+  /** a parked vehicle from vehicles.js — solid, and its light bar can strobe */
+  pVehicle(p) {
+    const build = VEHICLE_BUILDERS[p.kind] || VEHICLE_BUILDERS.cruiser;
+    const v = build(this.renderer, { lightsOn: !!p.lightsOn });
+    v.group.position.set(p.x, 0, p.z);
+    v.group.rotation.y = p.yaw || 0;
+    this.group.add(v.group);
+    this._disposables.push(v);
+    this.vehicles = this.vehicles || [];
+    this.vehicles.push(v);
+    if (p.solid !== false) this.vehicleBlocker(p.x, p.z, p.yaw || 0, v.length, v.width);
+    return v;
+  }
+
+  /** axis-aligned blocker covering a vehicle's rotated footprint */
+  vehicleBlocker(x, z, yaw, length, width) {
+    const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw));
+    const hx = (s * length + c * width) / 2;
+    const hz = (c * length + s * width) / 2;
+    return this.walk.addBlockerRect(x - hx, z - hz, x + hx, z + hz);
+  }
+
+  /** dark moving water far below a bridge deck */
+  pWater(p) {
+    const geo = new THREE.PlaneGeometry(p.w, p.d, 1, 1);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({ color: p.color ?? 0x0b141a, fog: true });
+    this.renderer._patch(mat);
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(p.x, p.y ?? -4, p.z);
+    this.group.add(m);
+    this._disposables.push(geo, mat);
+    return m;
+  }
+
   update(dt, camera, t) {
     for (const f of this.flames) f.update(dt, camera);
+    for (const v of this.vehicles || []) v.update(t);
     if (this.emberField) this.emberField.update(dt);
     for (const npc of this.guideNpcs) {
       if (npc.dying) continue;

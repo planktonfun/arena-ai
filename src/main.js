@@ -33,12 +33,16 @@ async function boot() {
   const params = new URLSearchParams(location.search);
   if (params.has('auto')) {
     audio.init().then(() => audio.setVolume(0.8)).catch(() => {});
-    await game.ui.beginRun(
-      game,
-      params.get('char') || 'leon',
-      params.get('scen') || 'a',
-      params.get('diff') || 'standard'
-    );
+    if (params.has('prologue')) {
+      game.prologue.begin();
+    } else {
+      await game.ui.beginRun(
+        game,
+        params.get('char') || 'leon',
+        params.get('scen') || 'a',
+        params.get('diff') || 'standard'
+      );
+    }
     const room = params.get('room');
     if (room) game.warpTo(room);
     if (params.has('debug')) game.debug.show();

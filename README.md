@@ -28,6 +28,25 @@ Deep links for testing:
 
 ---
 
+## Prologue — Hollow Creek
+
+**PROLOGUE — HOLLOW CREEK** on the title screen (or `/?auto=1&prologue=1`) plays a
+self-contained opening chapter with original characters: Deputy **Nora Hale** (playable)
+and long-haul trucker **Wes Calloway**.
+
+| Map | What happens |
+|---|---|
+| `pr_route9` — Route 9, county line | *Cutscene:* Nora's patrol car and Wes's rig arrive separately. Free roam; the laundromat is the only light. |
+| `pr_laundromat` — Suds & Spin | *Cutscene:* they meet. Then the dead break in — hold the room while Wes hides behind the counter. |
+| `pr_bridge` — Hollow Creek Bridge | *Cutscene:* the drive into town, the drawbridge opening, a runaway tanker, the fire that splits them up. Nora continues on the town side. |
+| `pr_front_street` — Front Street | Fight up the street to the county sheriff's building; a closing scene ends the chapter. |
+
+Cutscenes run in-engine (`src/systems/cinematic.js`): letterbox, camera cuts and pans,
+dialogue lines, title cards, actors, vehicles, explosions. **Enter / Esc / E skips**; a
+skipped scene still leaves the world in its end state. The story beats live in
+`src/systems/prologue.js`, the maps in `src/world/prologueRooms.js`, the vehicles in
+`src/world/vehicles.js`. End-to-end check: `node test/prologue.mjs [screenshotDir]`.
+
 ## Starting a game
 
 Title → **NEW GAME** → pick a survivor → pick a route. **CLEAR ALL SAVES** wipes save

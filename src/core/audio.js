@@ -813,12 +813,13 @@ export class AudioEngine {
   ouch(kind = 'hit', who = null) {
     if (!this.ready) return;
     const W = who || this.who || 'leon';
-    if (['hit', 'big', 'bite', 'death'].includes(kind)) {
+    // recorded voice sets exist only for the station leads
+    if (['hit', 'big', 'bite', 'death'].includes(kind) && (W === 'leon' || W === 'claire')) {
       const voice = W === 'claire' ? 'claire' : 'leo';
       const sample = kind === 'death' ? `${voice}Death` : `${voice}Hurt${Math.floor(Math.random() * 3) + 1}`;
       if (this._playSample(sample, { bus: 'sfx' })) return;
     }
-    const base = W === 'claire' ? 232 : 168;
+    const base = W === 'claire' ? 232 : W === 'hale' ? 214 : 168;
     const fmt = (freq, dur, gain, slide = 1, fm2 = 2.4) => {
       // glottal source -> two formant bandpasses = a breathy "uh/ah"
       const t = this.ctx.currentTime;

@@ -19,6 +19,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { clamp, damp } from '../core/utils.js';
+import { PROLOGUE_ROOMS } from './prologueRooms.js';
 
 export class CameraDirector {
   constructor() {
@@ -914,6 +915,9 @@ export const ROOMS = {
   },
 };
 
+// Hollow Creek prologue maps live in their own file but share the room table.
+Object.assign(ROOMS, PROLOGUE_ROOMS);
+
 /* ---------------------------------------------------------- */
 /** spawn points by room + door-spawn id */
 const SPAWNS = {
@@ -975,7 +979,7 @@ const SPAWNS = {
 };
 
 export function resolveSpawn(room, spawnId) {
-  const table = SPAWNS[room?.id] || {};
+  const table = SPAWNS[room?.id] || room?.spawns || {};
   if (spawnId && table[spawnId]) return { ...table[spawnId] };
   if (table._default) return { ...table._default };
   return { ...(room?.spawn || { x: 0, z: 0, yaw: 0 }) };

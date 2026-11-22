@@ -58,6 +58,26 @@ export const CHARACTERS = {
     exclusiveKey: 'diamond_key',
     exclusiveItem: { a: 'bow_gun', b: 'hook' },
   },
+  /* Hollow Creek prologue lead. Not offered on the survivor picker: she is
+     only played through PROLOGUE on the title screen. */
+  hale: {
+    id: 'hale',
+    name: 'NORA HALE',
+    role: 'COUNTY DEPUTY — FIRST NIGHT SHIFT',
+    scenarioA: 'Prologue — Hollow Creek',
+    scenarioB: 'Prologue — Hollow Creek',
+    color: 0x6a5a3a,
+    desc: 'Steady under pressure. Service revolver and a utility knife.',
+    startWeapon: 'handgun',
+    startItems: [['handgun_ammo', 24], ['green_herb', 1]],
+    hp: 110,
+    speedMul: 1.03,
+    handgunDmgMul: 1.05,
+    shotgunDmgMul: 1.0,
+    exclusiveKey: 'spade_key',
+    exclusiveItem: { a: 'bow_gun', b: 'cord' },
+    prologue: true,
+  },
 };
 
 /** per-scenario tuning */
