@@ -23,6 +23,13 @@ export class Walkmesh {
   }
 
   addBlockerRect(x1, z1, x2, z2) {
+    /* A NaN rect (a prop authored without its width/depth) makes every
+       push-out against it nonsense: things inside the room get flung to an
+       arbitrary edge. Refuse it loudly instead of corrupting movement. */
+    if (![x1, z1, x2, z2].every(Number.isFinite)) {
+      console.warn(`walkmesh ${this.name}: ignored blocker with invalid bounds`, x1, z1, x2, z2);
+      return { type: 'rect', x1: 0, z1: 0, x2: 0, z2: 0, invalid: true };
+    }
     const b = {
       type: 'rect',
       x1: Math.min(x1, x2), z1: Math.min(z1, z2),

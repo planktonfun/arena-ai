@@ -344,16 +344,23 @@ export function makeTrucker() {
   const beard = box(0.24, 0.1, 0.06, 0x5a4a3a);
   beard.position.set(0, h.head.position.y - 0.1, 0.13);
   h.rig.add(beard);
-  // tire iron in the right hand
-  const iron = new THREE.Group();
-  const shaft = box(0.04, 0.62, 0.04, 0x55585c);
-  shaft.position.y = -0.28;
-  const lug = box(0.12, 0.05, 0.05, 0x55585c);
-  lug.position.y = -0.58;
-  iron.add(shaft, lug);
-  iron.position.set(0, -0.36, 0.04);
-  h.armR.userData.fore.add(iron);
-  h.weapon = iron;
+  // a long-barrel revolver from the cab, carried like the player's handgun:
+  // with the arm raised to aim (rotation.x ~ -1.5) the barrel points forward
+  const gun = new THREE.Group();
+  const grip = box(0.06, 0.13, 0.07, 0x3a2416);
+  const frame = box(0.07, 0.09, 0.13, 0x2a2c30);
+  frame.position.set(0, 0.1, 0.03);
+  const barrel = box(0.045, 0.045, 0.22, 0x3c4046);
+  barrel.position.set(0, 0.12, 0.19);
+  gun.add(grip, frame, barrel);
+  gun.position.set(0, -0.34, 0.1);
+  gun.rotation.x = 1.45;
+  const muzzle = new THREE.Object3D();
+  muzzle.position.set(0, 0.12, 0.31);
+  gun.add(muzzle);
+  h.armR.userData.fore.add(gun);
+  h.weapon = gun;
+  h.muzzle = muzzle;
   h.character = 'calloway';
   return h;
 }

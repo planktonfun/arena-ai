@@ -140,7 +140,17 @@ export class Enemy {
     // nudge it sideways a touch so it reads as dragged, not placed
     corpse.root.position.x += Math.cos(this.yaw) * (Math.random() - 0.5) * 0.3;
     corpse.root.position.z -= Math.sin(this.yaw) * (Math.random() - 0.5) * 0.3;
-    this.game.scene.add(corpse.root);
+    /* Parent the body to the ROOM. It used to go straight into the scene, and
+       nothing ever took it out again: every body a zombie had knelt over stayed
+       lying in every later room, and in the next run after returning to the
+       title. Owned by the zone, it goes when the room is torn down. */
+    const zone = this.game.walkZone;
+    if (zone) {
+      zone.group.add(corpse.root);
+      zone._disposables.push({ dispose: () => disposeObject(corpse.root) });
+    } else {
+      this.game.scene.add(corpse.root);
+    }
     this.feedingOn = { model: corpse, variant };
     this.state = 'feed';
     this.stateTime = 0;
@@ -157,6 +167,16 @@ export class Enemy {
 
   /* ========================================================== */
   update(dt, player, walk) {
+    // a shove plays out as a short slide (see PlayerController.shoveZombie)
+    if (this.shoveAnim) {
+      const s = this.shoveAnim;
+      s.t = Math.min(1, s.t + dt / s.dur);
+      const k = 1 - (1 - s.t) * (1 - s.t);
+      this.x = s.fx + (s.tx - s.fx) * k;
+      this.z = s.fz + (s.tz - s.fz) * k;
+      this.model.root.position.set(this.x, 0, this.z);
+      if (s.t >= 1) this.shoveAnim = null;
+    }
     // downed zombies are still "dead" so they can't be targeted, but they keep
     // running their corpse -> reviving state machine
     if (!this.alive && !this.downed) { this.updateDead(dt); return; }

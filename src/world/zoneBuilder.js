@@ -1623,23 +1623,31 @@ export class ZoneInstance {
     const shell = this.renderer.surface({ color: p.tint ?? 0xd6d3c8 });
     const dark = this.renderer.surface({ color: 0x1a2026 });
     const rim = this.renderer.surface({ color: 0x8a8e90 });
-    const doorGeo = new THREE.CircleGeometry(0.24, 10);
-    const rimGeo = new THREE.RingGeometry(0.24, 0.3, 10);
-    this._disposables.push(shell, dark, rim, doorGeo, rimGeo);
+    /* The face details stand clear of the cabinet (4-6 cm, not 5 mm) AND carry
+       a slope-scaled depth bias. The PS1 vertex snap shifts triangles by up to
+       half a screen cell, which at the steep angles of a fixed camera is far
+       more depth error than a few millimetres of separation can absorb. */
+    for (const m of [dark, rim]) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; }
+    const doorGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.06, 12);
+    doorGeo.rotateX(Math.PI / 2);
+    const rimGeo = new THREE.RingGeometry(0.24, 0.31, 12);
+    const panelGeo = new THREE.BoxGeometry(0.76, 0.1, 0.06);
+    this._disposables.push(shell, dark, rim, doorGeo, rimGeo, panelGeo);
     for (let i = 0; i < stack; i++) {
       const y0 = i * unitH;
       const body = this.box(0.8, unitH - 0.02, 0.74, 'metal', { tint: p.tint ?? 0xd6d3c8, repeat: [1, 1] });
       body.material = shell;
       body.position.y = y0 + unitH / 2;
       g.add(body);
+      // porthole: a short drum standing 6 cm proud of the cabinet face (z = 0.37)
       const door = new THREE.Mesh(doorGeo, dark);
-      door.position.set(0, y0 + unitH * 0.48, 0.375);
+      door.position.set(0, y0 + unitH * 0.48, 0.40);
+      // chrome rim sits around the drum, never over it
       const ring = new THREE.Mesh(rimGeo, rim);
-      ring.position.copy(door.position); ring.position.z += 0.002;
+      ring.position.set(0, door.position.y, 0.415);
       g.add(door, ring);
-      const panel = this.box(0.76, 0.1, 0.02, 'metal');
-      panel.material = rim;
-      panel.position.set(0, y0 + unitH - 0.1, 0.375);
+      const panel = new THREE.Mesh(panelGeo, rim);
+      panel.position.set(0, y0 + unitH - 0.1, 0.39);
       g.add(panel);
     }
     g.position.set(p.x, 0, p.z);
@@ -1667,6 +1675,8 @@ export class ZoneInstance {
     lines.forEach((ln, i) => ctx.fillText(ln, 128, 32 + (i - (lines.length - 1) / 2) * 24));
     const tex = this.renderer.textureFromCanvas(c, { repeat: [1, 1], wrap: THREE.ClampToEdgeWrapping });
     const mat = p.lit === false ? this.renderer.surface({ map: tex }) : this.renderer.glow({ map: tex, color: 0xffffff });
+    // signs hang just off a wall: bias them forward so they never sink into it
+    mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -4;
     const w = p.w || 3, h = p.h || w / 4;
     const geo = new THREE.PlaneGeometry(w, h);
     const m = new THREE.Mesh(geo, mat);

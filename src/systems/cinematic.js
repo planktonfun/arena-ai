@@ -15,7 +15,11 @@
 // stays in sync with rendering. Letterbox bars, subtitles and title
 // cards are DOM overlays.
 //
-// SKIPPING: Enter / Esc / E. A skip does not abort the script — it makes
+// DIALOGUE: lines use the game's own typewriter dialogue box. Each line
+// types out, holds long enough to read, then moves on by itself, so a scene
+// can never sit waiting on a key. E / Enter hurries the current line.
+//
+// SKIPPING: Esc. A skip does not abort the script — it makes
 // every timed call finish instantly, so the script still runs to the end
 // and leaves the world in exactly the state it would have reached. That
 // is what lets a skipped crash still leave the wreck burning on the bridge.
@@ -85,7 +89,9 @@ export class Cinematic {
 
   _finish() {
     const g = this.game;
-    for (const t of this.tweens) t.resolve();
+    // anything still in flight (an explosion's light fading, say) lands on
+    // its end state rather than being frozen half-way and left in the scene
+    for (const t of this.tweens) { try { t.apply(1); } catch (_) {} t.resolve(); }
     for (const w of this.waits) w.resolve();
     this.tweens = [];
     this.waits = [];
@@ -123,6 +129,7 @@ export class Cinematic {
   /** called from Game.update every frame while active */
   update(dt) {
     this.time += dt;
+    this._autoAdvance(dt);
     for (let i = this.tweens.length - 1; i >= 0; i--) {
       const t = this.tweens[i];
       t.t += dt;
@@ -238,10 +245,33 @@ export class Cinematic {
     await this.game.ui.dialogue(who || '', escaped, [{ value: 'ok' }]);
   }
 
-  /** E / Enter during a scene: advance the open line (Esc skips the scene) */
+  /** E / Enter during a scene: hurry the open line along (Esc skips the scene) */
   advance() {
     const ui = this.game.ui;
-    if (ui.dialogueOpen) ui.advanceDialogue();
+    if (ui.dialogueOpen) { ui.advanceDialogue(); this._lineHold = 0; }
+  }
+
+  /**
+   * Once a page of the dialogue box has finished typing, give the player time
+   * to read it and then turn the page. Runs on game time, so it pauses with
+   * the game; the typing itself is the dialogue box's own effect.
+   */
+  _autoAdvance(dt) {
+    const ui = this.game.ui;
+    if (!ui.dialogueOpen) { this._linePage = -1; this._lineHold = 0; return; }
+    const pages = ui._dialoguePages || [];
+    const idx = ui._dialogueIndex ?? 0;
+    const page = pages[idx] || '';
+    if (idx !== this._linePage || page !== this._lineText) {
+      this._linePage = idx; this._lineText = page; this._lineHold = 0;
+    }
+    if ((ui._dialogueChars ?? 0) < page.length) return;      // still typing
+    this._lineHold += dt;
+    if (this._lineHold >= 1.0 + page.length * 0.032) {
+      this._lineHold = 0;
+      this._linePage = -1;
+      ui.advanceDialogue();
+    }
   }
 
   clearLine() { this.el.line?.classList.remove('on'); }

@@ -18,6 +18,16 @@ import { ZOMBIE_VARIANTS, makeTrucker } from '../entities/models.js';
 
 const PI = Math.PI;
 
+/* where Wes takes cover in the laundromat */
+const WES_POST = { x: 1.2, z: -4.35 };
+
+const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+/** rotate `a` toward `b` at up to `rate` rad/s, the short way round */
+const turnToward = (a, b, rate, dt) => {
+  const d = wrapPi(b - a);
+  return a + Math.sign(d) * Math.min(Math.abs(d), rate * dt);
+};
+
 /* drawbridge geometry (pr_bridge): leaves hinge at z = ±6 */
 const HINGE = 6;
 const LEAF_RAISED = 0.34;
@@ -117,7 +127,7 @@ export class Prologue {
         g.audio.zombieGroan(s.x * 0.1, 0.9, 1);
         if (s.bark) g.ui.subtitle(s.bark, 2600);
       }
-      if (this.wesFig) this.animateWes(dt);
+      this.updateWes(dt);
       const cleared = !w.queue.length && w.keys.length && w.keys.every((k) => g.enemiesDead.has(k));
       if (cleared) {
         this._clearTimer += dt;
@@ -202,25 +212,105 @@ export class Prologue {
   /* ==========================================================
      SUDS & SPIN
      ========================================================== */
-  /** Wes behind the counter, as room set dressing */
+  /** Wes behind the counter with his revolver */
   placeWes() {
     const zone = this.game.walkZone;
     const fig = makeTrucker();
-    fig.root.position.set(1.2, 0, -4.35);
+    fig.root.position.set(WES_POST.x, 0, WES_POST.z);
     fig.root.rotation.y = 0;
-    fig.armR.rotation.x = -0.5;
+    fig.armR.rotation.x = -0.6;
     zone.group.add(fig.root);
     this.wesFig = fig;
     this._wesT = 0;
+    this.wesAim = { cooldown: 1.4, target: null, holdBark: 0 };
+    this.wesShots = 0;
   }
 
-  animateWes(dt) {
-    const f = this.wesFig;
+  /**
+   * Wes fights. He covers Nora from behind the counter: picks the zombie
+   * closest to her, turns, raises the revolver and fires every couple of
+   * seconds. He is a decent shot, not a turret — most rounds land, some
+   * do not — so the player still has to carry the fight.
+   */
+  updateWes(dt) {
+    const f = this.wesFig, g = this.game;
     if (!f || !f.root.parent) { this.wesFig = null; return; }
+    const w = this.wesAim;
     this._wesT += dt;
-    // shifts his weight and keeps the iron up
-    f.root.rotation.y = Math.sin(this._wesT * 0.7) * 0.35;
-    f.armR.rotation.x = -1.6 + Math.sin(this._wesT * 2.1) * 0.25;
+    w.cooldown -= dt;
+    w.holdBark = Math.max(0, w.holdBark - dt);
+    const wx = f.root.position.x, wz = f.root.position.z;
+
+    // keep a target while it is a threat; otherwise cover whoever is nearest Nora
+    if (!w.target || !w.target.alive || w.target.downed || !g.enemies.includes(w.target)) {
+      w.target = null;
+      let best = null, bestD = Infinity;
+      for (const e of g.enemies) {
+        if (!e.alive || e.downed || e.type !== 'zombie') continue;
+        if (Math.hypot(e.x - wx, e.z - wz) > 11) continue;
+        const d = Math.hypot(e.x - g.player.x, e.z - g.player.z);
+        if (d < bestD) { bestD = d; best = e; }
+      }
+      w.target = best;
+    }
+
+    const t = w.target;
+    if (!t) {
+      // nothing to shoot: lower the gun, shift his weight
+      f.root.rotation.y = turnToward(f.root.rotation.y, Math.sin(this._wesT * 0.6) * 0.3, 3, dt);
+      f.armR.rotation.x += (-0.6 - f.armR.rotation.x) * Math.min(1, dt * 5);
+      f.armL.rotation.x += (0 - f.armL.rotation.x) * Math.min(1, dt * 5);
+      return;
+    }
+
+    const want = Math.atan2(t.x - wx, t.z - wz);
+    f.root.rotation.y = turnToward(f.root.rotation.y, want, 7, dt);
+    f.armR.rotation.x += (-1.52 - f.armR.rotation.x) * Math.min(1, dt * 9);
+    f.armL.rotation.x += (-1.25 - f.armL.rotation.x) * Math.min(1, dt * 9);
+    const onTarget = Math.abs(wrapPi(want - f.root.rotation.y)) < 0.2 && f.armR.rotation.x < -1.35;
+    if (w.cooldown > 0 || !onTarget) return;
+
+    // never through Nora: hold fire while she is in the line
+    const p = g.player;
+    const lx = t.x - wx, lz = t.z - wz, len = Math.hypot(lx, lz) || 1;
+    const along = ((p.x - wx) * lx + (p.z - wz) * lz) / len;
+    const off = Math.abs((p.x - wx) * lz - (p.z - wz) * lx) / len;
+    if (along > 0 && along < len && off < 0.65) {
+      w.cooldown = 0.4;
+      if (!w.holdBark) { g.ui.subtitle('WES: "Get out of my line, Deputy!"', 1800); w.holdBark = 6; }
+      return;
+    }
+    this.wesFire(t, len);
+  }
+
+  wesFire(t, dist) {
+    const g = this.game, f = this.wesFig, w = this.wesAim;
+    w.cooldown = 1.5 + Math.random() * 0.8;
+    this.wesShots++;
+    const m = f.muzzle.getWorldPosition(new THREE.Vector3());
+    const pan = Math.max(-1, Math.min(1, (m.x - g.player.x) * 0.08));
+    g.audio.gunshot('handgun', pan);
+    g.fx.flashPool.flash(m.x, m.y, m.z, { color: 0xffd080, size: 0.7, life: 0.06 });
+    g.fx.smoke.spawn(m.x, m.y, m.z, { scale: 0.25, life: 0.5, opacity: 0.35, vy: 0.4 });
+    g.emitNoise(f.root.position.x, f.root.position.z, 0.7, 12);
+    f.armR.rotation.x -= 0.35;                        // recoil kick
+    const hitChance = dist < 6 ? 0.85 : 0.7;
+    if (Math.random() < hitChance) {
+      const dir = Math.atan2(t.x - f.root.position.x, t.z - f.root.position.z);
+      t.damage(17 + Math.random() * 8, {
+        source: 'ally', type: 'bullet', dir,
+        point: { x: t.x, y: 1.2 + Math.random() * 0.25, z: t.z },
+      });
+      g.audio.hitFlesh(pan);
+      if (!t.alive && Math.random() < 0.5) {
+        g.ui.subtitle(['WES: "Got one!"', 'WES: "Stay down!"', 'WES: "That\'s for the windows."'][Math.floor(Math.random() * 3)], 1800);
+      }
+    } else {
+      // a miss chips the wall behind it
+      const mx = t.x + (Math.random() - 0.5) * 0.8, mz = t.z + 0.6;
+      g.fx.sparks(mx, 1.0 + Math.random() * 0.8, mz, { color: 0xffbb66, size: 0.22, life: 0.05 });
+      g.audio.hitWall(pan);
+    }
   }
 
   async runMeeting() {
@@ -238,18 +328,22 @@ export class Prologue {
       c.sfx('floorCreak', 0);
       await c.wait(0.5);
 
-      // he comes up swinging
+      // he comes up with the revolver levelled at her
       c.shot({ pos: [-1.8, 1.1, -4.6], look: [1.3, 1.3, -1.4], fov: 56 });
       await c.tween(0.35, (k) => {
         wes.model.rig.position.y = -0.62 * (1 - k);
         wes.model.legL.rotation.x = -1.2 * (1 - k); wes.model.legR.rotation.x = -1.2 * (1 - k);
-        wes.model.armR.rotation.x = -2.5 * k;
+        wes.model.armR.rotation.x = -1.52 * k;
+        wes.model.armL.rotation.x = -1.25 * k;
       }, 'out');
       c.shake(0.3);
       await c.say('WES', 'Stay back! I swear I\'ll—', 1.6);
       c.shot({ pos: [1.9, 1.9, -5.0], look: [1.3, 1.3, -1.3], fov: 52 });
       await c.say('NORA', 'Easy. County sheriff\'s department. Put that down.');
-      await c.tween(0.6, (k) => { wes.model.armR.rotation.x = -2.5 + 2.0 * k; });
+      await c.tween(0.6, (k) => {
+        wes.model.armR.rotation.x = -1.52 + 0.92 * k;
+        wes.model.armL.rotation.x = -1.25 + 1.25 * k;
+      });
       await c.say('WES', 'You\'re real. Okay. Okay.');
       c.shot({ pos: [-2.6, 1.7, -0.6], look: [1.2, 1.4, -3.4], fov: 54 });
       await c.say('WES', 'Guy who runs this place went out back an hour ago. Came back wrong. I locked him out.');
@@ -266,7 +360,7 @@ export class Prologue {
       await c.say('WES', 'That\'s him. And he brought friends.');
       c.shot({ pos: [3.6, 1.8, 0.6], look: [1.3, 1.3, -1.6], fov: 52 });
       c.face(nora, 0, 4.5);
-      await c.say('NORA', 'Stay behind the counter. I\'ve got the door.');
+      await c.say('NORA', 'Stay behind the counter and cover me. I\'ve got the door.');
 
       this._placePlayer(1.4, -1.4, 0);
       c.remove('nora');
@@ -291,22 +385,24 @@ export class Prologue {
     this.wave = {
       t: 0, keys: [],
       queue: [
-        { at: 0.4, x: -3.6, z: 3.7, yaw: PI, bark: 'The glass gives way.' },
+        { at: 0.4, x: -4.4, z: 3.7, yaw: PI, bark: 'The glass gives way.' },
         { at: 1.2, x: 3.6, z: 3.7, yaw: PI },
         { at: 7.5, x: 0.0, z: 3.8, yaw: PI, bark: 'WES: "Front door!"' },
-        { at: 9.0, x: -1.2, z: 3.8, yaw: PI },
-        { at: 15.0, x: 3.4, z: 3.6, yaw: PI, bark: 'WES: "One more — right window!"' },
+        { at: 9.0, x: 1.2, z: 3.9, yaw: PI },
+        { at: 15.0, x: 3.8, z: 3.5, yaw: PI, bark: 'WES: "One more — right window!"' },
       ],
     };
-    g.setObjective('Hold the laundromat. Keep them off Wes.');
-    g.ui.subtitle('Hold R to aim, F to fire. Keep your distance.', 4200);
+    g.setObjective('Hold the laundromat. Wes is covering you from the counter.');
+    g.ui.subtitle('Hold R to aim, F to fire. Keep out of Wes\'s line of fire.', 4200);
   }
 
   spawnWaveZombie(x, z, yaw) {
     const g = this.game;
     const key = `pr_wave:${this.waveAttempt}:${this.wave.keys.length}`;
     const variant = Math.floor(Math.random() * (ZOMBIE_VARIANTS - 1));
-    const e = new g.EnemyClass(g, 'zombie', x, z, yaw, { variant });
+    // they are coming through the glass, not sitting down to eat
+    const e = new g.EnemyClass(g, 'zombie', x, z, yaw, { variant, feast: false });
+    e.makeFeast = false;
     e.deathKey = key;
     e.aware = true;
     e.state = 'chase';
@@ -436,10 +532,8 @@ export class Prologue {
       const tanker = c.vehicle('tanker', 'tanker', { x: -1.4, z: 70, yaw: PI });
       c.shot({ pos: [2.8, 1.3, 15.5], look: [-1.4, 1.8, 44], fov: 54 });
       c.sfx('_tone', { freq: 196, to: 174, dur: 1.4, type: 'sawtooth', gain: 0.14, bus: 'sfx' });
-      await Promise.all([
-        c.drive(tanker, -1.4, 34, 2.0, 'linear'),
-        c.say('WES', 'That truck isn\'t slowing down—!', 1.8),
-      ]);
+      c.say('WES', 'That truck isn\'t slowing down—!');     // does not hold the shot
+      await c.drive(tanker, -1.4, 34, 2.0, 'linear');
       c.walk(wes, [[2.9, 9.8]], 4.2);
       await c.drive(tanker, -1.4, 20.4, 0.75, 'linear');
 

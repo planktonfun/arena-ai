@@ -74,9 +74,11 @@ export function makeCruiser(renderer, { lightsOn = false } = {}) {
   body.position.y = 0.62;
   g.add(body);
   // white front doors — the classic two-tone read from a fixed camera
+  const doorMat = k.surf(0xd9d6cc);
+  doorMat.polygonOffset = true; doorMat.polygonOffsetFactor = -2; doorMat.polygonOffsetUnits = -4;
   for (const sx of [-1, 1]) {
-    const door = k.box(0.02, 0.5, 1.9, white);
-    door.position.set(sx * 0.96, 0.66, 0.1);
+    const door = k.box(0.05, 0.5, 1.9, doorMat);
+    door.position.set(sx * 0.97, 0.66, 0.1);
     g.add(door);
   }
   const hood = k.box(1.86, 0.08, 1.2, white);

@@ -130,7 +130,7 @@ export const PROLOGUE_ROOMS = {
       { type: 'washer', x: 5.5, z: 1.2, yaw: -PI / 2, stack: 2, tint: 0xc8c4b6 },
       { type: 'washer', x: 5.5, z: 2.2, yaw: -PI / 2, stack: 2, tint: 0xc8c4b6 },
       // folding table and the attendant's counter
-      { type: 'readingTable', x: 0, z: 0.6, yaw: 0 },
+      { type: 'readingTable', x: 0, z: 0.6, w: 2.4, d: 1.0 },
       { type: 'counter', x: 0.6, z: -3.4, w: 4.4, d: 0.8, h: 1.05 },
       { type: 'bench', x: -2.6, z: 3.6, yaw: 0 },
       { type: 'neonSign', x: 0.6, y: 2.7, z: -4.75, w: 2.4, text: 'NO OVERNIGHT\nLOITERING', color: '#f0d27a', font: 20, lightI: 1.0 },

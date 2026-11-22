@@ -121,8 +121,9 @@ export class Game {
         if (['cancel', 'interact', 'confirm', 'pause'].includes(action)) {
           ev?.preventDefault?.();
           if (!ev?.repeat) {
-            // E / Enter read the dialogue; Esc / P skip the whole scene
-            if ((action === 'interact' || action === 'confirm') && this.ui.dialogueOpen) this.cine.advance();
+            // E / Enter hurry the dialogue along; only Esc / P skip the scene,
+            // so mashing "continue" never throws away a whole cutscene
+            if (action === 'interact' || action === 'confirm') this.cine.advance();
             else this.cine.skip();
           }
           this.input.pressed.clear();
@@ -470,6 +471,8 @@ export class Game {
   }
 
   _spawnRosterEnemy(key, entry) {
+    // a zombie that has just shoved through a door does not arrive mid-meal
+    const walkedIn = !!entry.arrival;
     if (entry.arrival) {
       const spot = this._arrivalPosition(entry.arrival, this.walk, this.player);
       entry.x = spot.x; entry.z = spot.z;
@@ -483,7 +486,7 @@ export class Game {
     e.hp = entry.hp;
     e.maxHp = entry.maxHp ?? e.maxHp;
     e.aware = entry.aware;
-    if (entry.aware) e.makeFeast = false;
+    if (entry.aware || walkedIn) e.makeFeast = false;
     e.hasRisen = !!entry.hasRisen;
 
     if (entry.downed) {
@@ -646,6 +649,8 @@ export class Game {
       if (entry.removed) continue;
       if (!entry.alive && !entry.downed && !entry.riseAt) continue;  // a permanent body
       if (entry.lastRoom === here) continue;      // on screen: the live enemy owns it
+      // prologue rooms are scripted: their dead stay where the story put them
+      if (rooms[entry.lastRoom]?.prologue) continue;
 
       entry.offscreenClock = (entry.offscreenClock ?? 0) + dt;
       if (key === MORGAN_KEY && entry.downed) {

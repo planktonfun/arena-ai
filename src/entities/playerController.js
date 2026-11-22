@@ -595,11 +595,13 @@ export class PlayerController {
       px = r.x; pz = r.z;
       if (r.hit) break;
     }
-    e.x = px; e.z = pz;
-    e.model.root.position.set(e.x, 0, e.z);
+    /* Slide it there over a quarter second instead of setting the position:
+       an instant 1.3-1.9 m jump reads as the zombie teleporting. Enemy.update
+       plays the slide before anything else touches its position. */
+    e.shoveAnim = { fx: e.x, fz: e.z, tx: px, tz: pz, t: 0, dur: 0.24 };
 
     // a scuff of dust and a hitch in the groan
-    this.game.fx.smoke.spawn(e.x, 0.35, e.z, { scale: 0.5, life: 0.5, color: 0x6a6055, opacity: 0.35, vy: 0.5, spread: 0.5 });
+    this.game.fx.smoke.spawn(px, 0.35, pz, { scale: 0.5, life: 0.5, color: 0x6a6055, opacity: 0.35, vy: 0.5, spread: 0.5 });
     this.game.audio.struggle?.(clamp((e.x - this.x) * 0.05, -1, 1));
 
     // a full sprint charge puts it on the floor far more often than a scramble out of a grab
