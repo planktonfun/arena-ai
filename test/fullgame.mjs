@@ -228,7 +228,7 @@ await door('pr_front_street');
 await clearRoom();
 await ev(() => { const g = window.game; g.useDoor(g.walkZone.doors.find((d) => d.to.cinematic === 'prologue_end')); });
 // the hand-off ends with Pruitt's objective; wait for that, not just the room
-await skipUntil(() => window.game.state.roomId === 'checkpoint' && window.game.objective.startsWith('Talk to Sgt. Pruitt'), 'into the Sheriff\'s Office');
+await skipUntil(() => window.game.state.roomId === 'checkpoint' && window.game.chapter.introDone, 'into the Sheriff\'s Office');
 assert.equal(await ev(() => window.game.prologue.active), false, 'prologue hands over');
 await shot('front-desk');
 

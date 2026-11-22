@@ -216,7 +216,7 @@ await page.evaluate(() => { const g = window.game; g.useDoor(g.walkZone.doors.fi
 await waitFor(() => window.game.cine.active, 5000, 'sheriff door scene');
 await page.waitForTimeout(3500); await shot('17-sheriff');
 // the doors lead inside now: the prologue hands over to the Sheriff's Office
-await skipUntil(() => window.game.state.roomId === 'checkpoint' && window.game.objective.startsWith('Talk to Sgt. Pruitt'), 'hand-off');
+await skipUntil(() => window.game.state.roomId === 'checkpoint' && window.game.chapter.introDone, 'hand-off');
 await shot('18-front-desk');
 assert.equal(await page.evaluate(() => window.game.prologue.active), false, 'prologue hands over to the chapter');
 assert.equal(await page.evaluate(() => window.game.chapter.active), true, 'the chapter takes over');
@@ -246,7 +246,7 @@ await skipUntil(() => window.game.prologue.stage === 'town', 'run 2 town');
 await page.evaluate(() => { const g = window.game; g.useDoor(g.walkZone.doors.find((d) => d.to.room === 'pr_front_street')); });
 await waitFor(() => window.game.state.roomId === 'pr_front_street' && !window.game.transitioning, 10000, 'run 2 front street');
 await page.evaluate(() => { const g = window.game; g.useDoor(g.walkZone.doors.find((d) => d.to.cinematic)); });
-await skipUntil(() => window.game.state.roomId === 'checkpoint' && window.game.objective.startsWith('Talk to Sgt. Pruitt'), 'run 2 hand-off');
+await skipUntil(() => window.game.state.roomId === 'checkpoint' && window.game.chapter.introDone, 'run 2 hand-off');
 await page.evaluate(() => window.game.toTitle());
 await waitFor(() => window.game.ui.titleOpen, 5000, 'run 2 title');
 assert.equal(await strays(), 0, 'nothing from run 2 is left in the scene');

@@ -41,6 +41,7 @@ export class Chapter {
     this._busy = false;
     this.bossSpawned = false;
     this.boss = null;
+    this.introDone = false;      // the arrival scene at the Front Desk has finished
   }
 
   get flags() { return this.game.scenario?.flags || {}; }
@@ -52,9 +53,14 @@ export class Chapter {
   /** called by the prologue once Nora steps through the sheriff's doors */
   async enterBuilding() {
     const g = this.game;
-    g.scenario.setFlag('ch1_started');
+    const scenario = g.scenario;
+    this._busy = true;
+    this.introDone = false;
+    scenario.setFlag('ch1_started');
     await g.loadRoom('checkpoint', null, {});
     await g.ui.fadeIn(400);
+    // abandoned during the fade (back to the title, a new run): do nothing
+    if (g.scenario !== scenario || g.ui.titleOpen) { this._busy = false; return; }
     await g.cine.play(async (c) => {
       const nora = c.actor('nora', 'hale', { x: 0, z: 4.6, yaw: PI });
       c.shot({ pos: [-3.6, 2.1, 4.6], look: [1.0, 0.9, 1.6], fov: 60 });
@@ -68,6 +74,8 @@ export class Chapter {
     this.refreshObjective();
     g.ui.subtitle('The Sheriff\'s Office. Typewriters save your progress: lobby, photo lab, motor pool.', 5200);
     g.refreshHUD();
+    this._busy = false;
+    this.introDone = true;
   }
 
   /** testing / sandbox: start a run already inside the building */
@@ -79,6 +87,7 @@ export class Chapter {
     await g.loadRoom(roomId, null, {});
     g.ui.fadeIn(10);
     g.refreshHUD();
+    this.introDone = true;
   }
 
   /* ==========================================================
