@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
-<title>Racoon city — PS1 Survival Horror</title>
+<title>Hollow Creek — Survival Horror</title>
 <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
 <div id="boot">
   <div class="boot-inner">
-    <div class="ps-logo">Racoon city<span>R.P.D.</span></div>
-    <div class="boot-line">SURVIVAL HORROR · RACCOON CITY · 29 SEPT 1998</div>
+    <div class="ps-logo">Hollow Creek<span>COUNTY LINE</span></div>
+    <div class="boot-line">SURVIVAL HORROR · HOLLOW CREEK · 11:48 PM</div>
     <div class="boot-bar"><i id="bootFill"></i></div>
     <div class="boot-hint" id="bootHint">INITIALIZING…</div>
   </div>
@@ -36,8 +36,8 @@
         </svg>
         <div id="pulseMeta"><span id="pulseBpm">72</span><span>BPM</span></div>
       </div>
-      <div id="zoneName">MAIN HALL</div>
-      <div id="routeHud">LEON · SCENARIO A</div>
+      <div id="zoneName"></div>
+      <div id="routeHud"></div>
     </div>
     <div class="hud-tr">
       <div id="weaponHud">
@@ -73,19 +73,27 @@
     <div id="cineSkip">ESC · SKIP SCENE</div>
   </div>
 
+  <!-- ============ KEYPAD ============
+       Combination locks and the flood hatch. Type digits, Enter to try,
+       Backspace to fix, Esc to step away. Buttons work with a mouse too. -->
+  <div id="keypad" class="hidden" role="dialog" aria-label="Keypad">
+    <div id="kpTitle"></div>
+    <div id="kpScreen" aria-live="polite"></div>
+    <div id="kpKeys"></div>
+    <div id="kpHint">TYPE THE DIGITS · ENTER TO TRY · ESC TO STEP AWAY</div>
+  </div>
+
   <!-- ============ TITLE ============ -->
   <div id="title" class="overlay">
     <div class="title-glow"></div>
     <div class="title-lockup">
-      <div class="title-kicker">SURVIVAL HORROR · RACCOON CITY</div>
-      <h1>Racoon city</h1>
-      <div class="title-edition">R.P.D. <span>· THE STATION INCIDENT</span></div>
+      <div class="title-kicker">SURVIVAL HORROR · HOLLOW CREEK COUNTY</div>
+      <h1>Hollow Creek</h1>
+      <div class="title-edition">NORA HALE <span>· WES CALLOWAY</span></div>
     </div>
     <div class="title-menu">
       <button data-act="new">NEW GAME</button>
-      <button data-act="prologue">PROLOGUE — HOLLOW CREEK</button>
       <button data-act="load">CONTINUE</button>
-      <button data-act="zap" disabled>CONTINUE THE OTHER ROUTE</button>
       <button data-act="options">OPTIONS</button>
       <button data-act="wipe" class="wipe">CLEAR ALL SAVES</button>
     </div>
@@ -93,7 +101,7 @@
       <span>↑↓←→ / WASD · TANK CONTROLS</span><span>SHIFT RUN · Q QUICK TURN · SPACE DODGE</span>
       <span>R AIM · F FIRE · E USE · I INVENTORY</span>
     </div>
-    <div class="title-zap">SCENARIO A / B — ZAPPING SYSTEM</div>
+    <div class="title-zap">ONE NIGHT · ONE TOWN · FIRST LIGHT AT 5 A.M.</div>
   </div>
 
   <!-- ============ INVENTORY ============ -->

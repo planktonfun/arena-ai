@@ -1,5 +1,5 @@
 // ============================================================
-// cameraZones.js — R.P.D. room definitions + fixed-camera director
+// cameraZones.js — Hollow Creek Sheriff's Office rooms + fixed-camera director
 //
 // Every ROOM declares an ordered list of camera presets. Each preset
 // owns an XZ activation region; crossing into a new region performs a
@@ -8,14 +8,18 @@
 //
 // Layout (grid coords are metres, X east, Z south→north, Y up):
 //
-//        2F   [S.T.A.R.S. OFFICE]      [LIBRARY]
-//                     |                    |
-//        1F   [WEST CORRIDOR] -- [MAIN HALL] -- [EAST CORRIDOR]
-//              |        |            |
-//          [OPERATIONS][DARK ROOM]    |
-//         B1                        [JAIL] --- [PARKING]
-//                                            |
-//         B2                              [LAB]
+//                     [FRONT DESK]
+//                          |
+//   [WEST HALL] ------ [MAIN LOBBY] ------ [EAST HALL]
+//    |    |    |           | basement stairs    |        |
+// [DISPATCH] [PHOTO LAB]   |               [DET. BUREAU] |
+//      [RECORDS ROOM]      |                             |
+//  B1                 [MOTOR POOL] ----------- [HOLDING CELLS]
+//                          |
+//  B2              [MEDICAL EXAMINER] -> storm culvert (ending)
+//
+// Internal room ids (main_hall, operations, library, ...) are kept from the
+// original build so saves and tests stay stable; names are what players see.
 // ============================================================
 import * as THREE from 'three';
 import { clamp, damp } from '../core/utils.js';
@@ -232,17 +236,17 @@ export class CameraDirector {
    items[]    : {kind, x, z, y?, if?}  — `if` = scenario flag gate
    enemies[]  : {type, x, z, yaw?, if?}
    doors[]    : {id, x, z, yaw, label, to:{room, spawn}, lock?}
-   lock       : {key:'spade_key'} or {flag:'vault_open'} etc.
+   lock       : {key:'records_key'} or {flag:'power_on'} etc.
    ============================================================ */
 
 export const ROOMS = {
 
   /* ==========================================================
-     1F — MAIN HALL (the hub)
+     1F — MAIN LOBBY (the hub)
      ========================================================== */
   // A quiet first room gives new arrivals a safe place to learn the controls.
   checkpoint: {
-    id: 'checkpoint', name: 'R.P.D. ENTRANCE CHECKPOINT', wing: '1F ENTRANCE',
+    id: 'checkpoint', name: 'FRONT DESK', wing: 'SHERIFF\'S OFFICE · 1F',
     ambience: 'save', sky: 'none',
     fog: { color: 0x373735, near: 15, far: 35 },
     ambient: { color: 0xbfb9a4, intensity: 2.6 },
@@ -266,17 +270,18 @@ export const ROOMS = {
       { type: 'bench', x: -3.3, z: 1.2, yaw: Math.PI / 2 },
       { type: 'lamp', x: 3.7, z: -2.8, indoor: true, warm: true },
       { type: 'lamp', x: -3.7, z: 3.0, indoor: true },
-      { type: 'guide_npc', id: 'officer_morgan', x: 1.3, z: 2.2, yaw: 0 },
-      { type: 'door', id: 'checkpoint_to_hall', x: 0, z: -5.45, yaw: 0, mat: 'wood', label: 'MAIN HALL', to: { room: 'main_hall', spawn: 'from_checkpoint' } },
+      { type: 'guide_npc', id: 'sgt_pruitt', x: 1.3, z: 2.2, yaw: 0 },
+      { type: 'neonSign', x: 0, y: 3.7, z: -5.42, w: 3.6, text: 'HOLLOW CREEK COUNTY\nSHERIFF', color: '#e8dcae', bg: '#2a2a26', lit: false, font: 20 },
+      { type: 'door', id: 'checkpoint_to_hall', x: 0, z: -5.45, yaw: 0, mat: 'wood', label: 'MAIN LOBBY', to: { room: 'main_hall', spawn: 'from_checkpoint' } },
     ],
     items: [], enemies: [], trigger: null,
   },
 
   main_hall: {
     id: 'main_hall',
-    name: 'R.P.D. MAIN HALL',
-    wing: '1F CENTRE',
-    objective: 'Three medallions. One of them is already missing.',
+    name: 'MAIN LOBBY',
+    wing: 'SHERIFF\'S OFFICE · 1F',
+    objective: 'Records key: lieutenant\'s desk, east hall. Dispatch key: Records Room, west hall.',
     ambience: 'hall',
     sky: 'none',
     fog: { color: 0x4a4038, near: 20, far: 60 },
@@ -335,19 +340,16 @@ export const ROOMS = {
       { type: 'stairs', x: 0, z: -8.6, w: 9.0, steps: 9, rise: 0.34, depth: 0.7 },
       { type: 'balcony', x: 0, z: -12.4, w: 16, d: 3.4, y: 3.2 },
       { type: 'railing', x: 0, z: -10.8, w: 16 },
-      // the three medallion pedestals — centre of the hall
-      { type: 'pedestal', id: 'ped_lion', x: -3.2, z: -2.0, medallion: 'lion', label: 'LION' },
-      { type: 'pedestal', id: 'ped_unicorn', x: 0.0, z: -2.0, medallion: 'unicorn', label: 'UNICORN' },
-      { type: 'pedestal', id: 'ped_maiden', x: 3.2, z: -2.0, medallion: 'maiden', label: 'MAIDEN' },
       // furniture / dressing
       { type: 'desk', x: -8.4, z: 6.4, w: 2.6, d: 1.2, yaw: 0.2 },
       { type: 'desk', x: 8.4, z: 6.4, w: 2.6, d: 1.2, yaw: -0.2 },
       { type: 'typewriter', x: -8.4, z: 6.4, y: 0.95, yaw: 0.2 },
       { type: 'itembox', x: 8.4, z: 6.4, yaw: 0.9 },
       { type: 'rug', x: 0, z: 2.0, w: 10, d: 8, mat: 'rug_red' },
-      { type: 'statue', x: -9.2, z: -12.0 },
-      { type: 'statue', x: 9.2, z: -12.0 },
-      { type: 'crestWall', x: 0, z: -14.5 },
+      // state and county flags under the mezzanine, the office plaque above it
+      { type: 'flagStand', x: -9.2, z: -12.0, color: 0x2a4a7a },
+      { type: 'flagStand', x: 9.2, z: -12.0, color: 0x2a5a3a },
+      { type: 'neonSign', x: 0, y: 5.2, z: -14.5, w: 5.4, text: 'HOLLOW CREEK COUNTY\nSHERIFF\'S OFFICE', color: '#e8dcae', bg: '#2a2a26', lit: false, font: 22 },
       { type: 'lamp', x: -8.0, z: -6.0, indoor: true, warm: true },
       { type: 'lamp', x: 8.0, z: -6.0, indoor: true, warm: true },
       { type: 'lamp', x: -8.0, z: 10.0, indoor: true },
@@ -357,16 +359,15 @@ export const ROOMS = {
       { type: 'debris', x: 6.0, z: -8.0 },
       { type: 'crate', x: -10.0, z: 12.0 },
       // doors
-      { type: 'door', id: 'to_checkpoint', x: 0, z: 15.4, yaw: Math.PI, mat: 'wood', label: 'ENTRANCE CHECKPOINT', to: { room: 'checkpoint', spawn: 'from_hall' } },
-      { type: 'door', id: 'to_west', x: -11.4, z: 6.0, yaw: -Math.PI / 2, mat: 'wood', label: 'WEST CORRIDOR', to: { room: 'west_corridor', spawn: 'from_hall' } },
-      { type: 'door', id: 'to_east', x: 11.4, z: 6.0, yaw: Math.PI / 2, mat: 'wood', label: 'EAST CORRIDOR', to: { room: 'east_corridor', spawn: 'from_hall' } },
-      { type: 'door', id: 'to_stairs_b1', x: -9.4, z: 15.4, yaw: Math.PI, mat: 'metal', label: 'B1 STAIRS', to: { room: 'parking', spawn: 'from_hall' }, lock: { flag: 'stairs_open' } },
+      { type: 'door', id: 'to_checkpoint', x: 0, z: 15.4, yaw: Math.PI, mat: 'wood', label: 'FRONT DESK', to: { room: 'checkpoint', spawn: 'from_hall' } },
+      { type: 'door', id: 'to_west', x: -11.4, z: 6.0, yaw: -Math.PI / 2, mat: 'wood', label: 'WEST HALL', to: { room: 'west_corridor', spawn: 'from_hall' } },
+      { type: 'door', id: 'to_east', x: 11.4, z: 6.0, yaw: Math.PI / 2, mat: 'wood', label: 'EAST HALL', to: { room: 'east_corridor', spawn: 'from_hall' } },
+      { type: 'door', id: 'to_stairs_b1', x: -9.4, z: 15.4, yaw: Math.PI, mat: 'metal', label: 'BASEMENT STAIRS', to: { room: 'parking', spawn: 'from_hall' }, lock: { flag: 'stairs_open' } },
     ],
     items: [
       { kind: 'green_herb', x: -9.6, z: 8.6 },
       { kind: 'handgun_ammo', x: 9.6, z: 8.6 },
-      { kind: 'file_report', x: -8.4, z: 6.0, y: 1.0 },
-      { kind: 'unicorn_medallion', x: 0.0, z: -13.0, y: 1.0, if: 'scenario_b' },
+      { kind: 'file_shiftlog', x: -8.4, z: 6.0, y: 1.0 },
     ],
     enemies: [
       { type: 'zombie', x: -4.0, z: 12.0, yaw: 3.0 },
@@ -376,13 +377,13 @@ export const ROOMS = {
   },
 
   /* ==========================================================
-     1F — WEST CORRIDOR
+     1F — WEST HALL
      ========================================================== */
   west_corridor: {
     id: 'west_corridor',
-    name: 'WEST CORRIDOR — 1F',
-    wing: '1F WEST',
-    objective: 'The dark room is the only place that still feels safe.',
+    name: 'WEST HALL — 1F',
+    wing: 'SHERIFF\'S OFFICE · 1F',
+    objective: 'Records Room and Dispatch are both locked. The photo lab is safe.',
     ambience: 'corridor',
     sky: 'none',
     fog: { color: 0x3e444c, near: 16, far: 46 },
@@ -416,32 +417,30 @@ export const ROOMS = {
       { type: 'blood', x: 2.4, z: 0.6, rot: 0.3 },
       { type: 'blood', x: -4.2, z: -1.0, rot: 2.0 },
       { type: 'debris', x: -2.0, z: 1.4 },
-      { type: 'door', id: 'to_hall', x: 8.9, z: 0.0, yaw: Math.PI / 2, mat: 'wood', label: 'MAIN HALL', to: { room: 'main_hall', spawn: 'from_west' } },
-      { type: 'door', id: 'to_dark', x: 0.0, z: 6.9, yaw: Math.PI, mat: 'wood', label: 'DARK ROOM', to: { room: 'dark_room', spawn: 'from_west' } },
-      { type: 'door', id: 'to_ops', x: -8.9, z: 0.0, yaw: -Math.PI / 2, mat: 'metal', label: 'OPERATIONS', to: { room: 'operations', spawn: 'from_west' }, lock: { key: 'club_key' } },
-      { type: 'door', id: 'to_library', x: 4.0, z: 2.9, yaw: 0, mat: 'wood', label: 'LIBRARY — 2F', to: { room: 'library', spawn: 'from_west' }, lock: { key: 'spade_key' } },
+      { type: 'door', id: 'to_hall', x: 8.9, z: 0.0, yaw: Math.PI / 2, mat: 'wood', label: 'MAIN LOBBY', to: { room: 'main_hall', spawn: 'from_west' } },
+      { type: 'door', id: 'to_dark', x: 0.0, z: 6.9, yaw: Math.PI, mat: 'wood', label: 'PHOTO LAB', to: { room: 'dark_room', spawn: 'from_west' } },
+      { type: 'door', id: 'to_ops', x: -8.9, z: 0.0, yaw: -Math.PI / 2, mat: 'metal', label: 'DISPATCH', to: { room: 'operations', spawn: 'from_west' }, lock: { key: 'dispatch_key' } },
+      { type: 'door', id: 'to_library', x: 4.0, z: 2.9, yaw: 0, mat: 'wood', label: 'RECORDS ROOM', to: { room: 'library', spawn: 'from_west' }, lock: { key: 'records_key' } },
     ],
     items: [
       { kind: 'handgun_ammo', x: -7.4, z: -1.6 },
       { kind: 'green_herb', x: 7.4, z: -1.6 },
-      { kind: 'ink_ribbon', x: 0.0, z: 5.4, if: 'scenario_a' },
     ],
     enemies: [
       { type: 'zombie', x: -1.0, z: -0.6, yaw: 1.6 },
       { type: 'zombie', x: 4.4, z: 1.0, yaw: -1.4 },
-      { type: 'dog', x: -5.0, z: 4.6, yaw: 0.2, if: 'scenario_b' },
     ],
     trigger: null,
   },
 
   /* ==========================================================
-     1F — EAST CORRIDOR
+     1F — EAST HALL
      ========================================================== */
   east_corridor: {
     id: 'east_corridor',
-    name: 'EAST CORRIDOR — 1F',
-    wing: '1F EAST',
-    objective: 'The jail stairs are past the barricade.',
+    name: 'EAST HALL — 1F',
+    wing: 'SHERIFF\'S OFFICE · 1F',
+    objective: 'The lieutenant kept the spare keys in his desk.',
     ambience: 'corridor',
     sky: 'none',
     fog: { color: 0x423a3a, near: 15, far: 44 },
@@ -479,14 +478,14 @@ export const ROOMS = {
       /* a filing chest against the south wall, clear of the west door and the
          desk, front facing into the corridor */
       { type: 'drawer', id: 'ec_files', x: -5.4, z: 2.35, yaw: 0, w: 1.3, h: 1.05, drawers: 3,
-        label: 'FILING DRAWERS',
+        label: 'FILING CABINET',
         contents: [{ kind: 'shotgun_shells', qty: 6 }, { kind: 'red_herb', qty: 1 }] },
       { type: 'drawer', id: 'ec_desk', x: -7.8, z: 1.15, yaw: 0, w: 1.1, h: 0.9, drawers: 2,
-        label: 'DESK DRAWERS',
-        contents: [{ kind: 'spade_key', qty: 1 }] },
-      { type: 'door', id: 'to_hall', x: -8.9, z: 0.0, yaw: -Math.PI / 2, mat: 'wood', label: 'MAIN HALL', to: { room: 'main_hall', spawn: 'from_east' } },
-      { type: 'door', id: 'to_stars', x: 7.0, z: 6.9, yaw: Math.PI, mat: 'wood', label: 'S.T.A.R.S. OFFICE', to: { room: 'stars_office', spawn: 'from_east' } },
-      { type: 'door', id: 'to_jail', x: 8.9, z: 2.4, yaw: Math.PI / 2, mat: 'metal', label: 'JAIL — B1', to: { room: 'jail', spawn: 'from_east' }, lock: { flag: 'jail_open' } },
+        label: 'LIEUTENANT\'S DESK',
+        contents: [{ kind: 'records_key', qty: 1 }] },
+      { type: 'door', id: 'to_hall', x: -8.9, z: 0.0, yaw: -Math.PI / 2, mat: 'wood', label: 'MAIN LOBBY', to: { room: 'main_hall', spawn: 'from_east' } },
+      { type: 'door', id: 'to_stars', x: 7.0, z: 6.9, yaw: Math.PI, mat: 'wood', label: 'DETECTIVE BUREAU', to: { room: 'stars_office', spawn: 'from_east' } },
+      { type: 'door', id: 'to_jail', x: 8.9, z: 2.4, yaw: Math.PI / 2, mat: 'metal', label: 'HOLDING CELLS — B1', to: { room: 'jail', spawn: 'from_east' }, lock: { flag: 'power_on' } },
     ],
     /* Everything of value in this corridor is now IN something.
        These three used to spawn as glowing octahedrons at (-8, 1.6), (8, 5.8)
@@ -503,13 +502,13 @@ export const ROOMS = {
   },
 
   /* ==========================================================
-     1F — DARK ROOM (save room)
+     1F — PHOTO LAB (safe room)
      ========================================================== */
   dark_room: {
     id: 'dark_room',
-    name: 'DARK ROOM',
-    wing: '1F WEST',
-    objective: 'Save here. Then go back out there.',
+    name: 'PHOTO LAB',
+    wing: 'SHERIFF\'S OFFICE · 1F',
+    objective: 'Safe for now. Save, and leave what you don\'t need in the box.',
     ambience: 'save',
     sky: 'none',
     fog: { color: 0x463c30, near: 18, far: 40 },
@@ -541,26 +540,24 @@ export const ROOMS = {
       { type: 'rug', x: 0, z: 0.6, w: 5, d: 4.5, mat: 'rug_red' },
       { type: 'shelf', x: 4.4, z: 2.0 },
       { type: 'filmPoster', x: -4.9, z: -1.2 },
-      { type: 'door', id: 'to_west', x: 0.2, z: 4.8, yaw: Math.PI, mat: 'wood', label: 'WEST CORRIDOR', to: { room: 'west_corridor', spawn: 'from_dark' } },
+      { type: 'door', id: 'to_west', x: 0.2, z: 4.8, yaw: Math.PI, mat: 'wood', label: 'WEST HALL', to: { room: 'west_corridor', spawn: 'from_dark' } },
     ],
     items: [
       { kind: 'green_herb', x: -3.8, z: 2.8 },
       { kind: 'red_herb', x: -3.8, z: 1.8 },
-      { kind: 'ink_ribbon', x: 2.2, z: 3.4 },
-      { kind: 'film_unused', x: 3.6, z: -3.6, y: 1.0, if: 'scenario_b' },
     ],
     enemies: [],
     trigger: null,
   },
 
   /* ==========================================================
-     1F — OPERATIONS ROOM (vault + medallion puzzle)
+     1F — DISPATCH (fire panel, armory cage, radio)
      ========================================================== */
   operations: {
     id: 'operations',
-    name: 'OPERATIONS ROOM',
-    wing: '1F WEST',
-    objective: 'A vault, a switchboard, and no power.',
+    name: 'DISPATCH',
+    wing: 'SHERIFF\'S OFFICE · 1F',
+    objective: 'The fire panel runs on battery. The radio needs the generator.',
     ambience: 'interior',
     sky: 'none',
     fog: { color: 0x3a4048, near: 14, far: 38 },
@@ -582,7 +579,9 @@ export const ROOMS = {
       { type: 'wall', x: -2.0, z: 5.6, w: 9.2, h: 4.8, d: 1.0, mat: 'panel' },
       { type: 'ceiling', x: 0, z: 0, w: 14, d: 12, y: 4.6 },
       { type: 'vault', x: -4.6, z: -5.2, id: 'vault' },
-      { type: 'vaultSwitch', x: 4.8, z: -5.4 },
+      { type: 'vaultSwitch', x: 4.8, z: -5.4, id: 'fire_panel', label: 'FIRE PANEL', flag: 'vault_open', alsoFlags: ['stairs_open'],
+        doneText: 'Fire doors released. The basement stairs off the lobby are open, and so is the armory cage.' },
+      { type: 'hotspot', action: 'radio', id: 'dispatch_radio', x: -1.0, z: 0.55, radius: 1.3, label: 'DISPATCH RADIO' },
       { type: 'desk', x: -1.0, z: 1.8, w: 3.0, d: 1.4, yaw: 0 },
       { type: 'terminal', x: -1.0, z: 1.8, y: 0.95 },
       { type: 'lamp', x: -3.0, z: 3.0, indoor: true },
@@ -591,14 +590,12 @@ export const ROOMS = {
       { type: 'shelf', x: 5.8, z: 2.2 },
       { type: 'blood', x: 1.0, z: -2.0, rot: 0.8 },
       { type: 'crate', x: -5.8, z: 3.6 },
-      { type: 'door', id: 'to_west', x: 7.0, z: 0.0, yaw: Math.PI / 2, mat: 'metal', label: 'WEST CORRIDOR', to: { room: 'west_corridor', spawn: 'from_ops' } },
+      { type: 'door', id: 'to_west', x: 7.0, z: 0.0, yaw: Math.PI / 2, mat: 'metal', label: 'WEST HALL', to: { room: 'west_corridor', spawn: 'from_ops' } },
     ],
     items: [
       { kind: 'magnum_part_a', x: -4.6, z: -4.0, y: 1.0, if: 'vault_open' },
       { kind: 'magnum_ammo', x: -4.6, z: -4.0, if: 'vault_open' },
-      { kind: 'club_key', x: 4.8, z: -4.2, y: 1.0 },
-      { kind: 'file_memo', x: -1.0, z: 1.6, y: 1.0 },
-      { kind: 'fuse', x: 5.6, z: 2.2, y: 0.9 },
+      { kind: 'file_dispatchlog', x: 5.6, z: 2.2, y: 0.9 },
     ],
     enemies: [
       { type: 'zombie', x: 0.6, z: -1.6, yaw: 0.4 },
@@ -608,13 +605,13 @@ export const ROOMS = {
   },
 
   /* ==========================================================
-     2F — LIBRARY
+     1F — RECORDS ROOM
      ========================================================== */
   library: {
     id: 'library',
-    name: 'LIBRARY — 2F',
-    wing: '2F EAST',
-    objective: 'Something in here hunts by sound. Do not run.',
+    name: 'RECORDS ROOM',
+    wing: 'SHERIFF\'S OFFICE · 1F',
+    objective: 'Case files, personnel files, and the Dispatch key.',
     ambience: 'library',
     sky: 'none',
     fog: { color: 0x3e3722, near: 22, far: 52 },
@@ -636,7 +633,7 @@ export const ROOMS = {
       { type: 'wall', x: -5.0, z: 7.6, w: 10, h: 8, d: 1.2, mat: 'panel' },
       { type: 'wall', x: 5.0, z: 7.6, w: 10, h: 8, d: 1.2, mat: 'panel' },
       { type: 'ceiling', x: 0, z: 0, w: 19, d: 16, y: 7.4 },
-      // book aisles create real line-of-sight lanes and a licker ambush corridor
+      // file aisles create real line-of-sight lanes
       { type: 'bookshelf', x: -5.4, z: -3.0, w: 1.0, d: 7.0 },
       { type: 'bookshelf', x: -1.8, z: -3.0, w: 1.0, d: 7.0 },
       { type: 'bookshelf', x: 1.8, z: -3.0, w: 1.0, d: 7.0 },
@@ -652,32 +649,29 @@ export const ROOMS = {
       { type: 'blood', x: 3.0, z: 2.0, rot: 0.6 },
       { type: 'debris', x: -3.0, z: 2.6 },
       { type: 'crate', x: -8.4, z: 6.2 },
-      { type: 'door', id: 'to_west', x: 0.0, z: 7.4, yaw: Math.PI, mat: 'wood', label: 'WEST CORRIDOR', to: { room: 'west_corridor', spawn: 'from_library' } },
+      { type: 'door', id: 'to_west', x: 0.0, z: 7.4, yaw: Math.PI, mat: 'wood', label: 'WEST HALL', to: { room: 'west_corridor', spawn: 'from_library' } },
     ],
     items: [
-      { kind: 'lion_medallion', x: 0.0, z: -6.4, y: 1.0 },
-      { kind: 'shotgun', x: 0.0, z: 4.2, y: 0.95 },
-      { kind: 'bow_gun', x: 0.0, z: 4.2, y: 0.95, if: 'scenario_a' },
+      { kind: 'dispatch_key', x: 0.0, z: -6.4, y: 1.0 },
+      { kind: 'file_roster', x: 0.0, z: 4.2, y: 0.95 },
       { kind: 'blue_herb', x: -8.4, z: 6.2, y: 0.95 },
-      { kind: 'file_diary', x: 6.6, z: 4.6, y: 1.1 },
-      { kind: 'ink_ribbon', x: -6.2, z: 4.6, y: 1.1 },
+      { kind: 'file_kessler', x: 6.6, z: 4.6, y: 1.1 },
     ],
     enemies: [
-      { type: 'licker', x: 0.0, z: -4.0, yaw: 0.0 },
+      { type: 'zombie', x: 0.0, z: -4.0, yaw: 0.0 },
       { type: 'zombie', x: 3.0, z: 5.4, yaw: 2.0 },
-      { type: 'zombie', x: -3.0, z: -5.4, yaw: 1.0, if: 'scenario_b' },
     ],
     trigger: null,
   },
 
   /* ==========================================================
-     2F — S.T.A.R.S. OFFICE
+     1F — DETECTIVE BUREAU
      ========================================================== */
   stars_office: {
     id: 'stars_office',
-    name: 'S.T.A.R.S. OFFICE',
-    wing: '2F EAST',
-    objective: 'They left their gear behind. Take what you need.',
+    name: 'DETECTIVE BUREAU',
+    wing: 'SHERIFF\'S OFFICE · 1F',
+    objective: 'Marsh\'s locker has a three-digit combination lock.',
     ambience: 'interior',
     sky: 'none',
     fog: { color: 0x36383e, near: 14, far: 36 },
@@ -700,23 +694,22 @@ export const ROOMS = {
       { type: 'desk', x: -4.6, z: -3.6, w: 2.6, d: 1.2, yaw: 0.1 },
       { type: 'desk', x: 0.0, z: -3.6, w: 2.6, d: 1.2, yaw: -0.1 },
       { type: 'desk', x: 4.6, z: -3.6, w: 2.6, d: 1.2, yaw: 0 },
-      { type: 'locker', x: 6.8, z: 1.2, id: 'stars_locker' },
+      { type: 'locker', x: 6.8, z: 1.2, id: 'marsh_locker', label: 'MARSH\'S LOCKER', code: '417', flag: 'locker_open',
+        contents: [{ kind: 'fuse', qty: 1 }, { kind: 'weapon_shotgun', qty: 1 }, { kind: 'shotgun_shells', qty: 8 }],
+        openText: 'The dial clicks round to 4-1-7. Inside: the generator\'s main fuse, wrapped in a rag, and Marsh\'s shotgun.' },
       { type: 'terminal', x: -4.6, z: -3.6, y: 0.95 },
-      { type: 'starsBanner', x: 0, z: -4.7 },
+      { type: 'caseBoard', x: 0, y: 2.3, z: -4.62, w: 4.4 },
       { type: 'lamp', x: 0, z: 0, indoor: true },
       { type: 'lamp', x: -5.6, z: 2.6, indoor: true, broken: true },
       { type: 'lamp', x: 5.6, z: -1.0, indoor: true },
       { type: 'blood', x: 2.0, z: 2.0, rot: 1.2 },
       { type: 'debris', x: -2.0, z: 2.6 },
-      { type: 'door', id: 'to_east', x: -3.4, z: 4.8, yaw: Math.PI, mat: 'wood', label: 'EAST CORRIDOR', to: { room: 'east_corridor', spawn: 'from_stars' } },
+      { type: 'door', id: 'to_east', x: -3.4, z: 4.8, yaw: Math.PI, mat: 'wood', label: 'EAST HALL', to: { room: 'east_corridor', spawn: 'from_stars' } },
     ],
     items: [
       { kind: 'magnum_part_b', x: -4.6, z: -3.4, y: 1.0 },
       { kind: 'handgun_ammo', x: 0.0, z: -3.4, y: 1.0 },
-      { kind: 'file_stars', x: 4.6, z: -3.4, y: 1.0 },
-      { kind: 'ink_ribbon', x: 4.6, z: -3.0, y: 1.0 },
-      { kind: 'heart_key', x: 6.8, z: 1.2, y: 1.2, if: 'locker_open' },
-      { kind: 'spark_shot', x: 6.8, z: 1.2, y: 1.2, if: 'locker_open' },
+      { kind: 'file_board', x: 4.6, z: -3.4, y: 1.0 },
     ],
     enemies: [
       { type: 'zombie', x: 2.0, z: 0.0, yaw: 3.0 },
@@ -725,13 +718,13 @@ export const ROOMS = {
   },
 
   /* ==========================================================
-     B1 — JAIL BLOCK
+     B1 — HOLDING CELLS
      ========================================================== */
   jail: {
     id: 'jail',
-    name: 'JAIL BLOCK — B1',
-    wing: 'B1 SOUTH',
-    objective: 'The cells were locked from the outside.',
+    name: 'HOLDING CELLS — B1',
+    wing: 'SHERIFF\'S OFFICE · B1',
+    objective: 'The bars of the end cell are bent outward.',
     ambience: 'jail',
     sky: 'none',
     fog: { color: 0x2a3438, near: 12, far: 34 },
@@ -765,15 +758,14 @@ export const ROOMS = {
       { type: 'blood', x: -1.4, z: -2.0, rot: 2.8 },
       { type: 'debris', x: 2.4, z: -5.0 },
       { type: 'crate', x: -3.4, z: 7.4 },
-      { type: 'door', id: 'to_east', x: 0.0, z: 9.5, yaw: Math.PI, mat: 'metal', label: 'EAST CORRIDOR', to: { room: 'east_corridor', spawn: 'from_jail' } },
-      { type: 'door', id: 'to_parking', x: -8.4, z: -6.0, yaw: -Math.PI / 2, mat: 'metal', label: 'PARKING GARAGE', to: { room: 'parking', spawn: 'from_jail' } },
+      { type: 'door', id: 'to_east', x: 0.0, z: 9.5, yaw: Math.PI, mat: 'metal', label: 'EAST HALL', to: { room: 'east_corridor', spawn: 'from_jail' }, lock: { flag: 'power_on' } },
+      { type: 'door', id: 'to_parking', x: -8.4, z: -6.0, yaw: -Math.PI / 2, mat: 'metal', label: 'MOTOR POOL', to: { room: 'parking', spawn: 'from_jail' } },
     ],
     items: [
       { kind: 'shotgun_shells', x: 3.4, z: 5.0 },
       { kind: 'green_herb', x: -3.2, z: 0.0 },
-      { kind: 'diamond_key', x: -6.2, z: -7.4, y: 0.95, if: 'scenario_a' },
-      { kind: 'magnum_ammo', x: -6.2, z: -7.8, if: 'scenario_b' },
-      { kind: 'ink_ribbon', x: 3.6, z: -7.0 },
+      { kind: 'me_keycard', x: -6.2, z: -7.4, y: 0.95 },
+      { kind: 'file_cellnote', x: -5.2, z: -8.4 },
     ],
     enemies: [
       { type: 'zombie', x: 0.0, z: 2.0, yaw: 0.6 },
@@ -785,13 +777,13 @@ export const ROOMS = {
   },
 
   /* ==========================================================
-     B1 — PARKING GARAGE (shortcut + boss arena)
+     B1 — MOTOR POOL (generator, Wes)
      ========================================================== */
   parking: {
     id: 'parking',
-    name: 'PARKING GARAGE — B1',
-    wing: 'B1 NORTH',
-    objective: 'The elevator is the shortcut. Something is between you and it.',
+    name: 'MOTOR POOL — B1',
+    wing: 'SHERIFF\'S OFFICE · B1',
+    objective: 'The generator is in the north-east corner.',
     ambience: 'garage',
     sky: 'none',
     fog: { color: 0x38424a, near: 18, far: 48 },
@@ -815,7 +807,10 @@ export const ROOMS = {
       { type: 'car', x: -6.0, z: 4.0, yaw: 0.2, burning: false },
       { type: 'car', x: 5.4, z: -1.0, yaw: -0.3, burning: true },
       { type: 'car', x: -1.0, z: -7.0, yaw: 1.4, burning: false },
-      { type: 'elevator', x: 8.4, z: -9.0, id: 'shortcut_elevator' },
+      { type: 'generator', x: 8.4, z: -9.0, id: 'generator' },
+      { type: 'shutter', x: -9.95, z: -4.0, yaw: Math.PI / 2, w: 3.6, h: 3.2 },
+      { type: 'desk', x: 8.6, z: 8.6, w: 1.8, d: 0.9, yaw: 0 },
+      { type: 'typewriter', x: 8.6, z: 8.6, y: 0.95, yaw: 0 },
       { type: 'barrel', x: 2.0, z: 6.0, hazard: true },
       { type: 'barrel', x: 2.8, z: 6.6, hazard: true },
       { type: 'barrel', x: -3.0, z: -3.0, hazard: true },
@@ -830,34 +825,32 @@ export const ROOMS = {
       { type: 'blood', x: 0.0, z: 0.0, rot: 1.0 },
       { type: 'debris', x: 8.0, z: 6.0 },
       { type: 'rubble', x: -8.0, z: -8.0 },
-      { type: 'door', id: 'to_jail', x: -4.0, z: 10.4, yaw: Math.PI, mat: 'metal', label: 'JAIL BLOCK', to: { room: 'jail', spawn: 'from_parking' } },
-      { type: 'door', id: 'to_lab', x: 9.4, z: -4.0, yaw: Math.PI / 2, mat: 'metal', label: 'SUB-LEVEL LAB', to: { room: 'lab', spawn: 'from_parking' }, lock: { key: 'diamond_key' } },
-      { type: 'door', id: 'to_hall_stairs', x: 0.0, z: 10.4, yaw: Math.PI, mat: 'metal', label: 'MAIN HALL — STAIRS', to: { room: 'main_hall', spawn: 'from_parking' }, lock: { flag: 'stairs_open' } },
+      { type: 'door', id: 'to_jail', x: -4.0, z: 10.4, yaw: Math.PI, mat: 'metal', label: 'HOLDING CELLS', to: { room: 'jail', spawn: 'from_parking' } },
+      { type: 'door', id: 'to_lab', x: 9.4, z: -4.0, yaw: Math.PI / 2, mat: 'metal', label: 'MEDICAL EXAMINER — B2', to: { room: 'lab', spawn: 'from_parking' }, lock: { key: 'me_keycard', flag: 'power_on' } },
+      { type: 'door', id: 'to_hall_stairs', x: 0.0, z: 10.4, yaw: Math.PI, mat: 'metal', label: 'MAIN LOBBY — STAIRS', to: { room: 'main_hall', spawn: 'from_parking' }, lock: { flag: 'stairs_open' } },
     ],
     items: [
       { kind: 'shotgun_shells', x: -8.6, z: 8.4 },
-      { kind: 'green_herb', x: 8.6, z: 8.4 },
-      { kind: 'red_herb', x: 8.6, z: 7.2 },
+      { kind: 'green_herb', x: 6.6, z: 9.0 },
+      { kind: 'red_herb', x: 5.6, z: 9.2 },
       { kind: 'handgun_ammo', x: -8.6, z: -8.4 },
-      { kind: 'cord', x: -1.0, z: -5.6, if: 'scenario_a' },
-      { kind: 'hook', x: -1.0, z: -5.6, if: 'scenario_b' },
+      { kind: 'jerry_can', x: -1.0, z: -5.6 },
     ],
     enemies: [
       { type: 'zombie', x: -2.0, z: 2.0, yaw: 0.4 },
       { type: 'zombie', x: 4.0, z: 3.0, yaw: 2.0 },
-      { type: 'boss', x: 0.0, z: -6.0, yaw: 0.0, if: 'boss_trigger' },
     ],
-    trigger: { id: 'parking_boss', x1: -11, z1: -4, x2: 11, z2: 2, boss: 'tyrant' },
+    trigger: null,
   },
 
   /* ==========================================================
-     B2 — SUB-LEVEL LAB (finale)
+     B2 — MEDICAL EXAMINER (finale)
      ========================================================== */
   lab: {
     id: 'lab',
-    name: 'SUB-LEVEL LAB',
-    wing: 'B2',
-    objective: 'The vaccine is here. So is what they made.',
+    name: 'MEDICAL EXAMINER — B2',
+    wing: 'SHERIFF\'S OFFICE · B2',
+    objective: 'Dr. Okafor\'s office. The storm culvert hatch is in the north wall.',
     ambience: 'lab',
     sky: 'none',
     fog: { color: 0x2a3a40, near: 13, far: 40 },
@@ -880,10 +873,13 @@ export const ROOMS = {
       { type: 'wall', x: -3.6, z: 9.6, w: 8, h: 5.4, d: 1.2, mat: 'labwall' },
       { type: 'wall', x: 3.6, z: 9.6, w: 8, h: 5.4, d: 1.2, mat: 'labwall' },
       { type: 'ceiling', x: 0, z: 0, w: 15, d: 20, y: 5.2 },
-      { type: 'stasisPod', x: -4.6, z: -7.4, id: 'pod_a' },
-      { type: 'stasisPod', x: -1.6, z: -7.4 },
-      { type: 'stasisPod', x: 1.6, z: -7.4 },
-      { type: 'stasisPod', x: 4.6, z: -7.4 },
+      // cold chambers along both side walls; one of them is not empty
+      { type: 'morgueWall', x: -6.45, z: -5.0, yaw: Math.PI / 2, cols: 3 },
+      { type: 'morgueWall', x: 6.45, z: -5.0, yaw: -Math.PI / 2, cols: 3 },
+      // the flood hatch to the storm culvert, and its keypad
+      { type: 'door', id: 'to_culvert', x: 0.0, z: -9.3, yaw: 0, mat: 'metal', label: 'STORM CULVERT', to: { room: 'pr_end', cinematic: 'ending' }, lock: { flag: 'hatch_open' } },
+      { type: 'keypad', id: 'hatch_keypad', x: 1.7, y: 1.45, z: -8.95, yaw: 0, ax: 1.7, az: -8.1, label: 'FLOOD HATCH KEYPAD', code: '1937', flag: 'hatch_open',
+        requires: 'boss_sheriff_dead', lockedText: 'Not with him still moving.', doneText: 'Four green lights. Somewhere behind the wall, a bolt the size of an arm draws back.' },
       { type: 'terminal', x: 0.0, z: -3.0, y: 0.95, big: true },
       { type: 'desk', x: 0.0, z: -3.0, w: 4.2, d: 1.4, yaw: 0 },
       { type: 'centrifuge', x: 5.6, z: 0.0 },
@@ -897,21 +893,21 @@ export const ROOMS = {
       { type: 'blood', x: 0.6, z: -1.0, rot: 0.9 },
       { type: 'blood', x: -2.6, z: 3.0, rot: 2.1 },
       { type: 'debris', x: 3.0, z: 5.0 },
-      { type: 'door', id: 'to_parking', x: 0.0, z: 9.4, yaw: Math.PI, mat: 'metal', label: 'PARKING GARAGE', to: { room: 'parking', spawn: 'from_lab' } },
+      { type: 'door', id: 'to_parking', x: 0.0, z: 9.4, yaw: Math.PI, mat: 'metal', label: 'MOTOR POOL', to: { room: 'parking', spawn: 'from_lab' } },
     ],
     items: [
-      { kind: 'vaccine', x: 0.0, z: -3.6, y: 1.0, if: 'fuse_installed' },
-      { kind: 'fuse', x: 5.6, z: 0.0, y: 0.9, if: 'no' },
+
       { kind: 'magnum_ammo', x: -5.6, z: 4.4, y: 0.9 },
       { kind: 'green_herb', x: -5.6, z: 2.0, y: 0.9 },
       { kind: 'first_aid', x: 5.6, z: 3.0 },
-      { kind: 'file_lab', x: 0.0, z: -3.4, y: 1.0 },
+      { kind: 'file_okafor', x: 0.0, z: -3.4, y: 1.0 },
     ],
     enemies: [
       { type: 'zombie', x: -2.0, z: 0.0, yaw: 0.8 },
       { type: 'zombie', x: 3.0, z: -4.0, yaw: 2.4 },
     ],
-    trigger: { id: 'lab_boss', x1: -8, z1: -10, x2: 8, z2: -1, boss: 'g_strain' },
+    // the Sheriff fight is started by the chapter script (src/systems/chapter.js)
+    trigger: null,
   },
 };
 

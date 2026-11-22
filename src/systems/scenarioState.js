@@ -213,6 +213,7 @@ export class ScenarioState {
     this.bossesKilled.add(bossId);
     if (bossId === 'tyrant') this.setFlag('boss_tyrant_dead');
     if (bossId === 'g_strain') this.setFlag('boss_gstrain_dead');
+    if (bossId === 'sheriff') this.setFlag('boss_sheriff_dead');
   }
 
   /* ---------------- zapping: carry into the next run ---------------- */
@@ -289,25 +290,22 @@ export class ScenarioState {
    Endings — the pairing of A and B runs determines the epilogue
    ============================================================ */
 export const ENDINGS = {
+  /* The Hollow Creek story ends through the chapter script's own closing
+     scene (src/systems/chapter.js). These remain for the generic results
+     path and the death card. */
   true_escape: {
     id: 'true_escape',
-    title: 'ENDING — TRUE ESCAPE',
+    title: 'ENDING — FIRST LIGHT',
     requires: 'both',
-    text: (ctx) => `Two survivors, one night, and a building that ate everyone else.
+    text: (ctx) => `${ctx.charName} came out of the storm culvert at the Millrace rail yard as the sky went grey.
 
-${ctx.aName} went in first and opened the way. ${ctx.bName} walked through the door that was left ajar.
-The vaccine left the sub-level at 04:12. Raccoon City did not survive the week, but you did.
-
-Both routes completed. The R.P.D. files were sealed and never reopened.`,
+Dr. Okafor's samples went north on the 5 A.M. train. Hollow Creek was sealed by noon.`,
   },
   solo_escape: {
     id: 'solo_escape',
-    title: 'ENDING — SOLO ESCAPE',
+    title: 'ENDING — FIRST LIGHT',
     requires: 'one',
-    text: (ctx) => `${ctx.charName} cleared the sub-level alone.
-
-The other half of this night is still unwritten. Start a Scenario B run
-to see what the other survivor found in the rooms you emptied.`,
+    text: (ctx) => `${ctx.charName} made it out of Hollow Creek before the Guard sealed the creek.`,
   },
   consumed: {
     id: 'consumed',
@@ -315,8 +313,7 @@ to see what the other survivor found in the rooms you emptied.`,
     requires: 'none',
     text: (ctx) => `The building kept what it was owed.
 
-${ctx.charName} reached the sub-level but never left it.
-Somewhere above, a typewriter still holds a half-finished page.`,
+${ctx.charName} reached the basement but never left it.`,
   },
   dead: {
     id: 'dead',

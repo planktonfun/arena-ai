@@ -13,7 +13,7 @@ async function boot() {
 
   const audioPreload = audio.preload();
   await game.ui.bootProgress([
-    'INITIALISING RENDERER', 'LOADING R.P.D. BLUEPRINTS',
+    'INITIALISING RENDERER', 'LOADING COUNTY BLUEPRINTS',
     'TUNING CAMERA ZONES', 'ARMING THE DEAD',
   ], audioPreload);
 
@@ -29,22 +29,19 @@ async function boot() {
   window.addEventListener('pointerdown', unlock, { once: true });
   window.addEventListener('keydown', unlock, { once: true });
 
-  // ---- deep link sandbox: ?char=claire&scen=b&room=library&auto=1 ----
+  // ---- deep links ----
+  //   ?auto=1                       start the story (the Route 9 prologue)
+  //   ?auto=1&chapter=1             jump straight into the Sheriff's Office
+  //   ?auto=1&room=parking          ...into a given room of it
+  //   &debug=1                      open the sandbox panel
   const params = new URLSearchParams(location.search);
   if (params.has('auto')) {
     audio.init().then(() => audio.setVolume(0.8)).catch(() => {});
-    if (params.has('prologue')) {
-      game.prologue.begin();
+    if (params.has('chapter') || params.has('room')) {
+      await game.chapter.debugStart(params.get('room') || 'checkpoint');
     } else {
-      await game.ui.beginRun(
-        game,
-        params.get('char') || 'leon',
-        params.get('scen') || 'a',
-        params.get('diff') || 'standard'
-      );
+      game.prologue.begin();
     }
-    const room = params.get('room');
-    if (room) game.warpTo(room);
     if (params.has('debug')) game.debug.show();
   }
 

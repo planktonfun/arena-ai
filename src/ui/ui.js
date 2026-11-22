@@ -26,7 +26,9 @@ export class UI {
       pulseTraceGhost: $('pulseTraceGhost'),
       pulseBpm: $('pulseBpm'),
       typeCard: $('typeCard'), tcBody: $('tcBody'), tcSlots: $('tcSlots'), tcRibbons: $('tcRibbons'),
+      keypad: $('keypad'), kpTitle: $('kpTitle'), kpScreen: $('kpScreen'), kpKeys: $('kpKeys'),
     };
+    this.keypadOpen = false;
     this.typeCardOpen = false;
     this.doorScene = new DoorScene();
     this._toastTimer = null;
@@ -61,8 +63,9 @@ export class UI {
 
     if (this.el.routeHud) {
       const sc = this.game.scenario;
-      if (this.game.prologue?.active) {
-        this.el.routeHud.textContent = `${sc.char.name.split(' ')[0]} · PROLOGUE`;
+      if (this.game.prologue?.active || this.game.chapter?.active) {
+        const part = this.game.prologue?.active ? 'PROLOGUE' : 'SHERIFF\'S OFFICE';
+        this.el.routeHud.textContent = `${sc.char.name.split(' ')[0]} · ${part}`;
         this.el.routeHud.style.color = '#e0a32a';
       } else {
         this.el.routeHud.textContent = `${sc.char.name.split(' ')[0]} · ${SCENARIOS[sc.scenario].label}`;
@@ -446,6 +449,64 @@ export class UI {
         zapBtn.textContent = zap ? `CONTINUE THE OTHER ROUTE (${CHARACTERS[zap.from.character].name.split(' ')[0]})` : 'CONTINUE THE OTHER ROUTE';
       }
     }
+  }
+
+  /* ---------------- keypad ----------------
+     A small combination entry. Resolves with the digits typed, or null when
+     the player steps away. While it is open it owns the keyboard: the game's
+     key hook defers to it (see Game constructor). */
+  keypad({ title = 'KEYPAD', length = 4 } = {}) {
+    if (this.keypadOpen) return Promise.resolve(null);
+    const el = this.el;
+    let entry = '';
+    const show = () => {
+      el.kpScreen.className = '';
+      el.kpScreen.textContent = entry.padEnd(length, '-');
+    };
+    el.kpTitle.textContent = title;
+    el.kpKeys.innerHTML = '';
+    const press = (k) => {
+      if (k === 'CLR') { entry = ''; show(); this.game.audio.uiBack(); return; }
+      if (k === 'ENT') { finish(entry.length ? entry : null, true); return; }
+      if (entry.length >= length) return;
+      entry += k;
+      this.game.audio.uiMove();
+      show();
+      if (entry.length === length) setTimeout(() => finish(entry, true), 180);
+    };
+    for (const k of ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'CLR', '0', 'ENT']) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = k;
+      b.onclick = () => press(k);
+      el.kpKeys.appendChild(b);
+    }
+    show();
+    el.keypad.classList.remove('hidden');
+    this.keypadOpen = true;
+    this.modalOpen = true;
+    let done = false, resolveFn;
+    const onKey = (e) => {
+      if (e.repeat) return;
+      const digit = /^(Digit|Numpad)([0-9])$/.exec(e.code);
+      if (digit) { e.preventDefault(); press(digit[2]); return; }
+      if (e.code === 'Backspace') { e.preventDefault(); entry = entry.slice(0, -1); show(); return; }
+      if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'KeyE') { e.preventDefault(); press('ENT'); return; }
+      if (e.code === 'Escape' || e.code === 'KeyP') { e.preventDefault(); finish(null, false); }
+    };
+    const finish = (value, tried) => {
+      if (done) return;
+      done = true;
+      window.removeEventListener('keydown', onKey, true);
+      el.keypad.classList.add('hidden');
+      this.keypadOpen = false;
+      this.modalOpen = false;
+      this.game.input.clear();
+      if (!tried) this.game.audio.uiBack();
+      resolveFn(value);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return new Promise((resolve) => { resolveFn = resolve; });
   }
 
   /* ---------------- scenario select ---------------- */

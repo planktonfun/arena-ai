@@ -568,3 +568,17 @@ body{user-select:none;}
 #cineWho{display:block;font-size:10px;letter-spacing:.3em;color:#e0a32a;margin-bottom:3px;}
 #cineSkip{position:absolute;right:16px;bottom:3%;font-size:9px;letter-spacing:.2em;color:#6f6a5e;z-index:1;}
 @media (max-width:600px){#cineLine{font-size:12px;bottom:12.5%;}}
+
+/* ---------- keypad (locker combination, flood hatch) ---------- */
+#keypad{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:56;width:min(300px,86vw);
+  padding:14px 16px 12px;background:#101412;border:1px solid #3a4a3e;box-shadow:0 10px 40px #000;text-align:center;}
+#kpTitle{font-size:11px;letter-spacing:.24em;color:#a9a291;margin-bottom:10px;}
+#kpScreen{font-size:30px;letter-spacing:.42em;color:#9ae0a0;background:#0a160d;border:1px solid #23402a;
+  padding:8px 0 6px;margin-bottom:12px;min-height:1.2em;font-family:var(--mono);}
+#kpScreen.bad{color:#e04a3a;border-color:#5a2018;}
+#kpScreen.good{color:#d8ffd8;border-color:#5ab070;}
+#kpKeys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
+#kpKeys button{font-family:var(--mono);font-size:16px;padding:9px 0;background:#1a201c;color:#d8d0bd;
+  border:1px solid #3a463c;cursor:pointer;}
+#kpKeys button:hover,#kpKeys button:focus-visible{background:#26302a;outline:1px solid #9ae0a0;}
+#kpHint{margin-top:10px;font-size:9px;letter-spacing:.14em;color:#6f6a5e;}

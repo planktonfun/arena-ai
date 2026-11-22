@@ -22,8 +22,10 @@ import { DebugPanel } from './ui/debug.js';
 import { clamp, dist2 } from './core/utils.js';
 import { Cinematic } from './systems/cinematic.js';
 import { Prologue } from './systems/prologue.js';
+import { Chapter } from './systems/chapter.js';
 
-const MORGAN_KEY = 'checkpoint:officer_morgan';
+// the wounded desk sergeant who briefs you and then turns (internal key kept stable)
+const MORGAN_KEY = 'checkpoint:sgt_pruitt';
 
 const PICKUP_COLORS = {
   weapon: 0xffd070, ammo: 0xd8c070, herb: 0x70d878, powder: 0xc09050,
@@ -107,6 +109,7 @@ export class Game {
     this.debug = new DebugPanel(this);
     this.cine = new Cinematic(this);
     this.prologue = new Prologue(this);
+    this.chapter = new Chapter(this);
 
     /* ---- the universal escape hatch ----
        A modal used to be a trap. `update()` early-returns while one is open, so
@@ -116,6 +119,8 @@ export class Game {
        keydown itself, before any of that early-return logic.
        ESC / E / Enter / P all dismiss the front-most modal. */
     this.input.setKeyHook((action, ev) => {
+      // the keypad reads digits itself; nothing else may act on these keys
+      if (this.ui.keypadOpen) { this.input.pressed.clear(); return true; }
       // a cutscene owns the keyboard; any confirm/back key skips it
       if (this.cine?.active) {
         if (['cancel', 'interact', 'confirm', 'pause'].includes(action)) {
@@ -222,8 +227,9 @@ export class Game {
   /* ==========================================================
      RUN SETUP
      ========================================================== */
-  startRun({ character = 'leon', scenario = 'a', difficulty = 'standard', carryover = true, fresh = true } = {}) {
+  startRun({ character = 'hale', scenario = 'a', difficulty = 'standard', carryover = false, fresh = true } = {}) {
     this.prologue?.reset();
+    this.chapter?.reset();
     this.disposeRoom();
     this.blood.resetRooms();
     this.difficulty = DIFFICULTIES[difficulty] || DIFFICULTIES.standard;
@@ -233,6 +239,7 @@ export class Game {
     this.itemBox = new ItemBox();
     this.inventoryUI.game = this;
     this.takenItems = new Set();
+    this.filesRead = new Set();
     this.enemiesDead = new Set();
     /* The roster remembers EVERY enemy that has ever existed, in every room —
        where it was, what state it was in, how hurt it is. That is what makes a
@@ -355,8 +362,9 @@ export class Game {
     this.audio.stopRpdAmbience();
     this.audio.rpdAmbience(data.ambience || 'hall');
 
-    // prologue set dressing (vehicles, the drawbridge, Wes) for this room
+    // story set dressing (vehicles, the drawbridge, Wes) for this room
     this.prologue?.onRoomLoaded(roomId);
+    this.chapter?.onRoomLoaded(roomId);
 
     if (data.objective) this.setObjective(data.objective);
     this.refreshHUD();
@@ -451,8 +459,10 @@ export class Game {
     const fl = this.scenario.flags;
     for (const d of zone.doors) {
       if (!d.lock) continue;
-      if (d.lock.flag && fl[d.lock.flag]) d.unlocked = true;
-      if (d.lock.key && this.inventory.has(d.lock.key)) d.unlocked = true;
+      const keyOk = !d.lock.key || this.inventory.has(d.lock.key) || !!fl['used_' + d.lock.key];
+      const flagOk = !d.lock.flag || !!fl[d.lock.flag];
+      // both halves must hold: the M.E. door needs the keycard AND power
+      if (keyOk && flagOk) d.unlocked = true;
     }
     // vault door open
     if (zone.vault && fl.vault_open) {
@@ -537,7 +547,8 @@ export class Game {
     if (door.to?.room === 'checkpoint') return false;
     if (!door.lock || door.unlocked) return true;
     const { key, flag } = door.lock;
-    return (!key || !!this.inventory?.has(key)) && (!flag || !!this.scenario?.flags?.[flag]);
+    const keyOk = !key || !!this.inventory?.has(key) || !!this.scenario?.flags?.['used_' + key];
+    return keyOk && (!flag || !!this.scenario?.flags?.[flag]);
   }
 
   spawnRoomEnemies(data) {
@@ -951,7 +962,29 @@ export class Game {
     this.pickups.push({ kind, x, z, y, mesh, key: meta.key, bob: Math.random() * 6.28 });
   }
 
+  /**
+   * Files are read where they lie and kept in a log, not in a pocket slot:
+   * ten slots is tight enough with keys and weapons. Returns whether this was
+   * the first time it was read.
+   */
+  readFile(kind, { show = true } = {}) {
+    const def = itemDef(kind);
+    this.filesRead = this.filesRead || new Set();
+    const first = !this.filesRead.has(kind);
+    this.filesRead.add(kind);
+    if (first) this.stats.itemsFound++;
+    this.audio.pickup();
+    this.chapter?.onFileRead?.(kind);
+    if (show) this.ui.dialogue(def?.name || 'FILE', def?.desc || '', [{ label: 'CLOSE', value: 'x' }]);
+    return first;
+  }
+
   giveItem(kind, qty = 1) {
+    if (itemDef(kind)?.category === 'file') {
+      this.readFile(kind, { show: false });
+      this.toast('+ ' + (itemDef(kind)?.name || kind) + ' (noted)');
+      return true;
+    }
     const left = this.inventory.add(kind, qty);
     if (left > 0) { this.audio.uiError(); this.toast('Inventory full.'); return false; }
     this.audio.pickup();
@@ -1012,7 +1045,7 @@ export class Game {
        dialog per approach; the trigger re-arms as soon as they walk away. */
     if (door.lock && !door.unlocked) {
       const { key, flag } = door.lock;
-      const keyMissing = !!(key && !this.inventory.has(key));
+      const keyMissing = !!(key && !this.inventory.has(key) && !this.scenario.flags['used_' + key]);
       const flagMissing = !!(flag && !this.scenario.flags[flag]);
       if (keyMissing || flagMissing) {
         door.armed = false;
@@ -1027,20 +1060,30 @@ export class Game {
       if (flagMissing) {
         this.audio.uiError();
         const msg = {
-          stairs_open: 'The stairwell door is barred from the other side. Something in the basement must open it.',
-          jail_open: 'The jail gate is chained. The release is somewhere in the east wing.',
+          stairs_open: 'The basement fire door is sealed shut. It releases from the fire panel in Dispatch.',
+          power_on: 'An electric lock. Its panel is dark: the building has no power.',
+          hatch_open: 'A flood hatch, bolted from inside the wall. The keypad beside it controls the bolt.',
           pr_wave_clear: 'Not with them at the door — and not without Wes.',
         }[flag] || 'It will not open. Not yet.';
         this.ui.dialogue('LOCKED', msg, [{ label: 'CLOSE', value: 'x' }]);
         return;
       }
       door.unlocked = true;
+      /* A key that has opened its door is done: it leaves the inventory and
+         the door stays open for good (every key here opens exactly one). */
+      if (key && this.inventory.has(key) && !this.scenario.flags['used_' + key]) {
+        this.scenario.setFlag('used_' + key);
+        this.inventory.remove(key, 1);
+        this.toast(`${itemDef(key)?.name || key} — used, and no longer needed`);
+        this.refreshHUD();
+      }
     }
 
     // a scripted door plays a scene instead of loading a room
     if (door.to?.cinematic) {
       door.armed = false;
-      this.prologue.special(door);
+      if (door.to.cinematic === 'ending') this.chapter.special(door);
+      else this.prologue.special(door);
       return;
     }
 
@@ -1088,6 +1131,7 @@ export class Game {
     }
     if (this.scenario.flags.vaccine_taken) this.checkEndings();
     this.prologue?.onArrive(this.state.roomId);
+    this.chapter?.onArrive(this.state.roomId);
   }
 
   /* ==========================================================
@@ -1142,17 +1186,18 @@ export class Game {
   async useVault() {
     const fl = this.scenario.flags;
     if (fl.vault_open) {
-      this.giveItem('magnum_ammo', 1);
+      this.ui.dialogue('ARMORY CAGE', 'The cage stands open. Whatever was inside is on the floor in front of it.', [{ label: 'CLOSE', value: 'x' }]);
       return;
     }
     this.audio.uiError();
-    await this.ui.dialogue('VAULT', `The vault wheel is locked. It is released electronically —<br>
-      <span style="color:#8d8779">somewhere in this room there is a switch panel.</span>`, [{ label: 'CLOSE', value: 'x' }]);
+    await this.ui.dialogue('ARMORY CAGE', `The armory cage is locked. Its bolt is wired to the building's fire system —<br>
+      <span style="color:#8d8779">the fire panel in this room releases it.</span>`, [{ label: 'CLOSE', value: 'x' }]);
   }
 
   async useSwitch(it) {
     if (this.scenario.flags[it.flag]) { this.ui.dialogue('', 'The release is already thrown.'); return; }
     this.scenario.setFlag(it.flag, true);
+    for (const f of it.also || []) this.scenario.setFlag(f, true);
     if (it.lampMat) it.lampMat.color.setHex(0x40d080);
     this.audio.itemUse();
     this.audio.doorSlam();
@@ -1174,17 +1219,65 @@ export class Game {
         this.addPickup('magnum_ammo', v.x + 0.6, v.z + 1.0, 0.6, { key: 'vault:ammo' });
       }, 500);
     }
-    this.toast('VAULT RELEASED');
-    this.setObjective('The vault is open. Take what is inside.');
+    this.toast(`${it.label || 'RELEASE'} THROWN`);
+    if (it.doneText) {
+      await this.ui.dialogue(it.label || '', it.doneText, [{ label: 'OK', value: 'ok' }]);
+    }
+    this.chapter.onFlagChange?.();
   }
 
   async useLocker(it) {
-    if (this.scenario.flags[it.flag]) { this.ui.dialogue('', 'The locker is empty.'); return; }
+    const flags = this.scenario.flags;
+    if (flags[it.flag] && !it.contents?.length) { this.ui.dialogue('', 'The locker is empty.'); return; }
+    if (it.code && !flags[it.flag]) {
+      const entered = await this.ui.keypad({ title: it.label || 'COMBINATION', length: it.code.length });
+      if (entered == null) return;
+      if (entered !== it.code) {
+        this.audio.uiError();
+        this.toast('WRONG COMBINATION');
+        return;
+      }
+    }
     this.scenario.setFlag(it.flag, true);
     this.audio.doorCreak(0);
-    this.giveItem('heart_key', 1);
-    this.giveItem('spark_shot', 1);
-    this.setObjective('A heart key and an improvised weapon. The east wing cells, then.');
+    if (it.openText && !it._opened) await this.ui.dialogue(it.label || '', it.openText, [{ label: 'TAKE IT', value: 'ok' }]);
+    it._opened = true;
+    // hand everything over; whatever does not fit stays in the locker
+    it.contents = (it.contents || []).filter((c) => !this.giveItem(c.kind, c.qty || 1));
+    if (it.contents.length) this.toast('Inventory full — the rest stays in the locker.');
+    this.chapter.onFlagChange?.();
+  }
+
+  /**
+   * A wall keypad (the flood hatch). Some refuse input until a condition
+   * holds; the right code sets the keypad's flag, which is what the door's
+   * lock is waiting on.
+   */
+  async useKeypad(it) {
+    const flags = this.scenario.flags;
+    if (flags[it.flag]) { this.ui.dialogue(it.label, 'All four lights are green.', [{ label: 'CLOSE', value: 'x' }]); return; }
+    if (it.requires && !flags[it.requires]) {
+      this.audio.uiError();
+      this.ui.dialogue(it.label, it.lockedText || 'It will not take input.', [{ label: 'CLOSE', value: 'x' }]);
+      return;
+    }
+    const entered = await this.ui.keypad({ title: it.label, length: it.code.length });
+    if (entered == null) return;
+    if (entered !== it.code) {
+      this.audio.uiError();
+      this.toast('WRONG CODE');
+      return;
+    }
+    this.scenario.setFlag(it.flag, true);
+    if (it.screenMat) it.screenMat.color.setHex(0x3ad870);
+    this.audio.saveConfirm();
+    this.audio.doorSlam();
+    this.camera.addShake(0.4);
+    for (const c of it.contents || []) this.giveItem(c.kind, c.qty || 1);
+    if (it.doneText) await this.ui.dialogue(it.label, it.doneText, [{ label: 'OK', value: 'ok' }]);
+    // the door this keypad controls is now passable
+    for (const d of this.walkZone?.doors || []) if (d.lock?.flag === it.flag) d.unlocked = true;
+    this.chapter.onFlagChange?.();
   }
 
   /**
@@ -1554,7 +1647,7 @@ export class Game {
       charName: this.scenario.char.name,
       kills: this.stats.kills,
       damageTaken: this.stats.damageTaken,
-      hint: this.scenario.scen.id === 'b' ? 'Scenario B is harsher. Conserve shells for the lickers.' : 'The typewriter in the Dark Room is the closest safe point.',
+      hint: 'Typewriters: Main Lobby, Photo Lab (west hall), Motor Pool (B1).',
     };
     this.ui.modal(ENDINGS.dead.title, ENDINGS.dead.text(ctx).replace(/\n/g, '<br>'), [
       { label: 'RETRY ROOM', value: 'retry' },
@@ -1613,6 +1706,7 @@ export class Game {
 
   toTitle() {
     this.prologue?.reset();
+    this.chapter?.reset();
     this.disposeRoom();
     this.running = false;
     this.ui.showHUD(false);
@@ -1927,6 +2021,7 @@ export class Game {
 
     this._worldStep(dt, { playerDriven: true });
     this.prologue.update(dt);
+    this.chapter.update(dt);
     this.ui.refresh();
     this.input.endFrame();
   }
@@ -2006,6 +2101,20 @@ export class Game {
       pk.mesh.userData.spin.rotation.x += dt * 0.6;
       pk.mesh.userData.ring.rotation.z += dt * 0.5;
       if (dist2(pk.x, pk.z, p.x, p.z) < 0.72 * 0.72) {
+        if (itemDef(pk.kind)?.category === 'file') {
+          if (pk.key) this.takenItems.add(pk.key);
+          this.scene.remove(pk.mesh); disposeObject(pk.mesh);
+          this.pickups.splice(i, 1);
+          this.readFile(pk.kind);
+          continue;
+        }
+        if (!this.inventory.canFit(pk.kind, 1)) {
+          const now = performance.now();
+          if (!this._fullToastAt || now - this._fullToastAt > 3500) {
+            this._fullToastAt = now;
+            this.toast('Inventory full — leave something in an item box (Main Lobby, Photo Lab).');
+          }
+        }
         if (this.inventory.canFit(pk.kind, 1)) {
           this.inventory.add(pk.kind, 1);
           this.audio.pickup();
@@ -2102,9 +2211,18 @@ export class Game {
       .sort((a, b) => dist2(a.x, a.z, p.x, p.z) - dist2(b.x, b.z, p.x, p.z));
     for (const it of near) {
       const done = it.flag && this.scenario.flags[it.flag];
-      if (it.type === 'vault') { prompt = done ? '[E] VAULT — empty' : '[E] VAULT — locked'; action = () => this.useVault(); }
-      else if (it.type === 'switch') { prompt = done ? '[E] VAULT RELEASE — thrown' : '[E] THROW THE VAULT RELEASE'; action = () => this.useSwitch(it); }
-      else if (it.type === 'locker') { prompt = done ? '[E] LOCKER — empty' : '[E] SEARCH THE S.T.A.R.S. LOCKER'; action = () => this.useLocker(it); }
+      if (it.type === 'vault') { prompt = done ? '[E] ARMORY CAGE — open' : '[E] ARMORY CAGE — locked'; action = () => this.useVault(); }
+      else if (it.type === 'switch') { prompt = done ? `[E] ${it.label} — released` : `[E] USE THE ${it.label}`; action = () => this.useSwitch(it); }
+      else if (it.type === 'locker') {
+        const empty = done && !it.contents?.length;
+        prompt = empty ? `[E] ${it.label} — empty` : (it.code && !done ? `[E] ${it.label} — combination lock` : `[E] OPEN ${it.label}`);
+        action = () => this.useLocker(it);
+      }
+      else if (it.type === 'keypad') { prompt = done ? `[E] ${it.label} — open` : `[E] ${it.label}`; action = () => this.useKeypad(it); }
+      else if (it.type === 'generator' || it.type === 'radio') {
+        prompt = this.chapter.promptFor(it);
+        action = () => this.chapter.interact(it);
+      }
       else if (it.type === 'drawer') {
         /* No glow, no marker. You only learn a drawer exists by standing
            next to it. Searching is one-way: once you have been through it, it
@@ -2117,7 +2235,7 @@ export class Game {
 
     const guide = (zone.guideNpcs || []).find(npc => !npc.dying && dist2(npc.x, npc.z, p.x, p.z) <= npc.radius * npc.radius);
     if (guide) {
-      prompt = '[E] TALK TO OFFICER MORGAN';
+      prompt = '[E] TALK TO SGT. PRUITT';
       action = () => this.talkToGuide();
     }
     this.ui.setPrompt(prompt || '');
@@ -2156,7 +2274,7 @@ export class Game {
       npc.collapseTime = 0;
       npc.zombie = e;
       this.walkZone.walk.removeBlocker(npc.blocker);
-      this.ui.subtitle('Morgan: “I... I was bitten. Get back!”', 3000);
+      this.ui.subtitle('Pruitt: "It\'s in me... get back, Hale!"', 3000);
     }
   }
 
@@ -2174,7 +2292,7 @@ export class Game {
         npc.zombie.model.root.visible = true;
         npc.zombie.morganCollapsing = false;
         npc.zombie = null;
-        this.ui.subtitle('Morgan has stopped breathing...', 3000);
+        this.ui.subtitle('Sgt. Pruitt has stopped breathing...', 3000);
       }
     }
   }
@@ -2183,23 +2301,22 @@ export class Game {
     const npc = this.walkZone?.guideNpcs.find(n => !n.dying);
     if (!npc) return;
     const scenario = this.scenario;
-    const placed = this.medallionsPlaced.size;
     const mission = scenario.flags.stairs_open
-      ? 'The B1 stairwell is open. Go through the Main Hall and head for the parking garage.'
-      : `Search the station for the <b>lion, unicorn, and maiden medallions</b>. Bring them to the matching pedestals in the Main Hall to open the B1 stairs. You have placed ${placed} of 3.`;
-    const answer = await this.ui.dialogue('OFFICER MORGAN',
-      `<p>“I was bitten... I don't have much time. Listen carefully.”</p>
+      ? '"The basement\'s open. The generator is down in the motor pool. Get the power back."'
+      : '"Phones are dead and the radio needs power. Marsh pulled the generator fuse to keep the Sheriff locked in his cell. Lieutenant Ames kept a spare Records key in his desk, east hall. The Dispatch key is in the Records Room. The fire panel in Dispatch opens the basement."';
+    const answer = await this.ui.dialogue('SGT. RAY PRUITT',
+      `<p>"Hale? Thank God. Sheriff Brandt came back from the Kessler plant wrong. He got out of his cell. He bit me."</p>
        <p>${mission}</p>
        <p><b>Getting around:</b> Arrow keys or WASD move and turn; hold <b>Shift</b> to run. Walk up to a door to enter. Press <b>E</b> to talk or use things.</p>
-       <p><b>Survival:</b> Hold <b>R</b> to aim and press <b>F</b> to attack. Open your inventory with <b>I</b>. Walk over supplies to pick them up. Zombies can follow you through doors.</p>
-       <p>“There's a typewriter on the west side of the hall if you need to save. Now go... before I turn.”</p>`,
+       <p><b>Survival:</b> Hold <b>R</b> to aim and press <b>F</b> to fire. Open your inventory with <b>I</b>. Walk over supplies to pick them up. The dead follow you through doors.</p>
+       <p>"Typewriter in the lobby if you need to save. Now go, before I'm one of them."</p>`,
       [{ label: 'UNDERSTOOD', value: 'ok' }]);
     // A cancelled/replaced modal or new run must not affect another room/run.
     if (answer == null || this.scenario !== scenario || !this.walkZone?.guideNpcs.includes(npc) || npc.dying) return;
     scenario.setFlag('guide_briefed');
     scenario.setFlag('morgan_turned');
-    if (this.objective === 'Speak to Officer Morgan, then enter the Main Hall.') {
-      this.setObjective('Enter the Main Hall and find the three medallions.');
+    if (!scenario.flags.stairs_open) {
+      this.setObjective('Records key: lieutenant\'s desk, east hall. Dispatch key: Records Room, west hall.');
     }
     this.spawnMorganZombie(npc);
   }
@@ -2255,12 +2372,14 @@ export class Game {
     const data = SaveSystem.read(slot);
     if (!data) { this.toast('No save in that slot.'); return; }
     this.prologue?.reset();
+    this.chapter?.reset();
     this.disposeRoom();
     this.roster = new Map(data.morganRoster ? [[MORGAN_KEY, data.morganRoster]] : []);
     this.blood.resetRooms();
     this.difficulty = DIFFICULTIES[data.difficulty] || DIFFICULTIES.standard;
     this.scenario = ScenarioState.deserialize(data.scenario);
     this.takenItems = new Set(data.taken || []);
+    this.filesRead = new Set();
     this.enemiesDead = new Set(data.enemiesDead || []);
     this.medallionsPlaced = new Set(this.scenario.medallionsPlaced);
     this.stats = { ...this.freshStats(), ...(data.stats || {}) };
@@ -2345,8 +2464,7 @@ export class Game {
   }
 
   onTitleAction(act) {
-    if (act === 'new') this.ui.showScenarioSelect(this);
-    else if (act === 'prologue') this.prologue.begin();
+    if (act === 'new') this.prologue.begin();
     else if (act === 'load') this.ui.showLoadMenu(this);
     else if (act === 'options') this.ui.showOptions(this);
     else if (act === 'wipe') this.ui.confirmWipeSaves(this);

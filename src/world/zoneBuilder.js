@@ -230,6 +230,14 @@ export class ZoneInstance {
       case 'neonSign': return this.pNeonSign(p);
       case 'vehicle': return this.pVehicle(p);
       case 'water': return this.pWater(p);
+      // ---- Hollow Creek: Sheriff's Office ----
+      case 'flagStand': return this.pFlagStand(p);
+      case 'caseBoard': return this.pCaseBoard(p);
+      case 'keypad': return this.pKeypad(p);
+      case 'generator': return this.pGenerator(p);
+      case 'shutter': return this.pShutter(p);
+      case 'morgueWall': return this.pMorgueWall(p);
+      case 'hotspot': return this.pHotspot(p);
       default: return null;
     }
   }
@@ -1342,7 +1350,9 @@ export class ZoneInstance {
     this.interactables = this.interactables || [];
     this.interactables.push({
       type: 'locker', id: p.id, x: p.x, z: p.z, radius: 1.3,
-      label: 'S.T.A.R.S. LOCKER', flag: 'locker_open', mesh: g,
+      label: p.label || 'LOCKER', flag: p.flag || 'locker_open', mesh: g,
+      code: p.code || null, contents: (p.contents || []).map((c) => ({ ...c })),
+      openText: p.openText || null,
     });
   }
 
@@ -1451,8 +1461,9 @@ export class ZoneInstance {
 
     this.interactables = this.interactables || [];
     this.interactables.push({
-      type: 'switch', id: 'vault_switch', x: p.x, z: p.z, radius: 1.3,
-      label: 'VAULT RELEASE', flag: 'vault_open', lamp, lampMat,
+      type: 'switch', id: p.id || 'vault_switch', x: p.x, z: p.z, radius: 1.3,
+      label: p.label || 'VAULT RELEASE', flag: p.flag || 'vault_open',
+      also: p.alsoFlags || [], doneText: p.doneText || null, lamp, lampMat,
     });
   }
 
@@ -1729,6 +1740,201 @@ export class ZoneInstance {
     this.group.add(m);
     this._disposables.push(geo, mat);
     return m;
+  }
+
+  /* ---------------- Hollow Creek: Sheriff's Office props ---------------- */
+
+  /** a flag on a pole with a brass finial — lobby dressing */
+  pFlagStand(p) {
+    const g = new THREE.Group();
+    const base = this.box(0.6, 0.12, 0.6, 'metal');
+    base.position.y = 0.06;
+    g.add(base);
+    const pole = this.box(0.07, 3.0, 0.07, 'metal');
+    pole.position.y = 1.56;
+    g.add(pole);
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 5), this.renderer.surface({ color: 0xc8a030 }));
+    finial.position.y = 3.12;
+    g.add(finial);
+    const cloth = this.box(0.04, 1.1, 1.4, 'concrete', { tint: p.color ?? 0x2a4a7a, repeat: [1, 1] });
+    cloth.position.set(0, 2.3, 0.74);
+    cloth.rotation.x = 0.12;
+    g.add(cloth);
+    this._disposables.push(finial.geometry, finial.material);
+    g.position.set(p.x, 0, p.z);
+    g.rotation.y = p.yaw || 0;
+    this.group.add(g);
+    this.walk.addBlockerCircle(p.x, p.z, 0.4);
+  }
+
+  /** a detective's case board: pinned photos, notes and red string */
+  pCaseBoard(p) {
+    const g = new THREE.Group();
+    const frame = this.box(p.w || 4.4, 2.0, 0.08, 'wood', { repeat: [2, 1] });
+    g.add(frame);
+    const cork = this.box((p.w || 4.4) - 0.2, 1.8, 0.02, 'crate', { tint: 0xb08a5a, repeat: [2, 1] });
+    cork.position.z = 0.05;
+    g.add(cork);
+    const paper = this.renderer.surface({ color: 0xe0dccc });
+    const photo = this.renderer.surface({ color: 0x3a3a40 });
+    const red = this.renderer.glow({ color: 0xb02020 });
+    this._disposables.push(paper, photo, red);
+    const pins = [[-1.6, 0.5], [-0.7, -0.4], [0.2, 0.55], [1.1, -0.3], [1.7, 0.45], [-1.2, -0.55], [0.6, 0.05]];
+    pins.forEach(([x, y], i) => {
+      const geo = new THREE.BoxGeometry(i % 3 === 0 ? 0.42 : 0.34, i % 3 === 0 ? 0.32 : 0.44, 0.01);
+      const m = new THREE.Mesh(geo, i % 2 ? photo : paper);
+      m.position.set(x, y, 0.07);
+      m.rotation.z = ((i * 37) % 9 - 4) * 0.03;
+      g.add(m);
+      this._disposables.push(geo);
+    });
+    // string between the pins
+    for (let i = 0; i < pins.length - 1; i++) {
+      const [x1, y1] = pins[i], [x2, y2] = pins[i + 1];
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      const geo = new THREE.BoxGeometry(len, 0.015, 0.01);
+      const m = new THREE.Mesh(geo, red);
+      m.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0.085);
+      m.rotation.z = Math.atan2(y2 - y1, x2 - x1);
+      g.add(m);
+      this._disposables.push(geo);
+    }
+    for (const m of [paper, photo, red]) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; }
+    g.position.set(p.x, p.y ?? 2.2, p.z);
+    g.rotation.y = p.yaw || 0;
+    this.group.add(g);
+  }
+
+  /** a wall keypad: lit buttons, a small readout; entering its code sets a flag */
+  pKeypad(p) {
+    const g = new THREE.Group();
+    const plate = this.box(0.34, 0.5, 0.06, 'metal');
+    g.add(plate);
+    const lit = this.renderer.glow({ color: 0x9ae0a0 });
+    const screenMat = this.renderer.glow({ color: 0x1a3a22 });
+    lit.polygonOffset = screenMat.polygonOffset = true;
+    lit.polygonOffsetFactor = screenMat.polygonOffsetFactor = -2;
+    lit.polygonOffsetUnits = screenMat.polygonOffsetUnits = -4;
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.08), screenMat);
+    screen.position.set(0, 0.16, 0.035);
+    g.add(screen);
+    const keyGeo = new THREE.PlaneGeometry(0.06, 0.05);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) {
+      const k = new THREE.Mesh(keyGeo, lit);
+      k.position.set(-0.08 + c * 0.08, 0.06 - r * 0.07, 0.035);
+      g.add(k);
+    }
+    this._disposables.push(lit, screenMat, screen.geometry, keyGeo);
+    g.position.set(p.x, p.y ?? 1.4, p.z);
+    g.rotation.y = p.yaw || 0;
+    this.group.add(g);
+    this.interactables = this.interactables || [];
+    this.interactables.push({
+      type: 'keypad', id: p.id, x: p.ax ?? p.x, z: p.az ?? p.z, radius: p.radius || 1.25,
+      label: p.label || 'KEYPAD', code: String(p.code), flag: p.flag,
+      requires: p.requires || null, lockedText: p.lockedText || null,
+      contents: (p.contents || []).map((c) => ({ ...c })), screenMat, doneText: p.doneText || null,
+    });
+  }
+
+  /** a skid-mounted diesel generator with a control box and an exhaust stack */
+  pGenerator(p) {
+    const g = new THREE.Group();
+    const skid = this.box(2.6, 0.2, 1.4, 'metal');
+    skid.position.y = 0.1;
+    g.add(skid);
+    const engine = this.box(1.5, 1.1, 1.1, 'metal', { tint: 0x5a6a4a });
+    engine.position.set(-0.4, 0.75, 0);
+    g.add(engine);
+    const tank = this.box(0.9, 0.7, 1.2, 'metal', { tint: 0x8a3a2a });
+    tank.position.set(0.8, 0.55, 0);
+    g.add(tank);
+    const stack = this.box(0.16, 1.6, 0.16, 'metal');
+    stack.position.set(-0.9, 1.9, -0.35);
+    g.add(stack);
+    const box = this.box(0.5, 0.6, 0.2, 'metal');
+    box.position.set(0.3, 1.5, 0.5);
+    g.add(box);
+    const lampMat = this.renderer.glow({ color: 0x551010 });
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 5), lampMat);
+    lamp.position.set(0.3, 1.72, 0.62);
+    g.add(lamp);
+    this._disposables.push(lamp.geometry, lampMat);
+    g.position.set(p.x, 0, p.z);
+    g.rotation.y = p.yaw || 0;
+    this.group.add(g);
+    this.walk.addBlockerRect(p.x - 1.4, p.z - 0.8, p.x + 1.4, p.z + 0.8);
+    this.interactables = this.interactables || [];
+    this.interactables.push({
+      type: 'generator', id: p.id || 'generator', x: p.ax ?? p.x, z: p.az ?? (p.z + 1.3), radius: 1.6,
+      label: 'GENERATOR', lampMat, mesh: g,
+    });
+    this.generator = { lampMat, mesh: g };
+  }
+
+  /** a corrugated roll-up vehicle door set into a wall (visual) */
+  pShutter(p) {
+    const g = new THREE.Group();
+    const w = p.w || 3.6, h = p.h || 3.2;
+    const slab = this.box(w, h, 0.12, 'garage', { tint: 0x8a8e90, repeat: [2, 2] });
+    slab.position.y = h / 2;
+    g.add(slab);
+    const rib = this.renderer.surface({ color: 0x5a5e60 });
+    this._disposables.push(rib);
+    for (let i = 0; i < 9; i++) {
+      const geo = new THREE.BoxGeometry(w, 0.05, 0.04);
+      const r = new THREE.Mesh(geo, rib);
+      r.position.set(0, 0.25 + i * (h - 0.4) / 8, 0.08);
+      g.add(r);
+      this._disposables.push(geo);
+    }
+    rib.polygonOffset = true; rib.polygonOffsetFactor = -2; rib.polygonOffsetUnits = -4;
+    g.position.set(p.x, 0, p.z);
+    g.rotation.y = p.yaw || 0;
+    this.group.add(g);
+    this.shutter = { mesh: slab, group: g, h };
+  }
+
+  /** a bank of morgue cold-chamber doors along a wall */
+  pMorgueWall(p) {
+    const g = new THREE.Group();
+    const cols = p.cols || 3, rows = 3, cw = 0.9, ch = 0.72;
+    const body = this.box(cols * cw + 0.2, rows * ch + 0.3, 0.9, 'labwall', { repeat: [2, 2] });
+    body.position.y = (rows * ch + 0.3) / 2;
+    g.add(body);
+    const door = this.renderer.surface({ color: 0xb8bcbc });
+    const handle = this.renderer.surface({ color: 0x5a5e60 });
+    door.polygonOffset = handle.polygonOffset = true;
+    door.polygonOffsetFactor = handle.polygonOffsetFactor = -2;
+    door.polygonOffsetUnits = handle.polygonOffsetUnits = -4;
+    this._disposables.push(door, handle);
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const geo = new THREE.BoxGeometry(cw - 0.12, ch - 0.12, 0.05);
+      const d = new THREE.Mesh(geo, door);
+      d.position.set(-((cols - 1) * cw) / 2 + c * cw, 0.2 + ch / 2 + r * ch, 0.47);
+      g.add(d);
+      const hg = new THREE.BoxGeometry(0.2, 0.05, 0.06);
+      const hm = new THREE.Mesh(hg, handle);
+      hm.position.set(d.position.x + 0.2, d.position.y, 0.51);
+      g.add(hm);
+      this._disposables.push(geo, hg);
+    }
+    g.position.set(p.x, 0, p.z);
+    g.rotation.y = p.yaw || 0;
+    this.group.add(g);
+    // footprint, rotated
+    const len = cols * cw + 0.2, dep = 0.9;
+    const along = Math.abs(Math.cos(p.yaw || 0)) > 0.5;
+    const hx = (along ? len : dep) / 2, hz = (along ? dep : len) / 2;
+    this.walk.addBlockerRect(p.x - hx, p.z - hz, p.x + hx, p.z + hz);
+  }
+
+  /** an invisible interaction point (radio console, notes on a wall, ...) */
+  pHotspot(p) {
+    this.interactables = this.interactables || [];
+    this.interactables.push({
+      type: p.action, id: p.id, x: p.x, z: p.z, radius: p.radius || 1.4, label: p.label || '',
+    });
   }
 
   update(dt, camera, t) {

@@ -102,7 +102,7 @@ export class Enemy {
 
       case 'boss':
         this.model = makeBoss(opts.kind || 'tyrant');
-        this.hp = this.maxHp = (opts.kind === 'g_strain' ? 520 : 620) * hpMul;
+        this.hp = this.maxHp = (opts.kind === 'g_strain' ? 520 : opts.kind === 'sheriff' ? 600 : 620) * hpMul;
         this.speed = 1.0; this.chaseSpeed = 2.35;
         this.damage_ = 30 * dmgMul;
         this.attackRange = 1.9; this.hitRadius = 0.6; this.hitY = 1.5;
@@ -1350,11 +1350,9 @@ export class Enemy {
         m.rig.rotation.x = damp(m.rig.rotation.x, 0.08, 5, dt);
         // core pulses brighter in phase 2
         const pulse = 0.5 + Math.sin(this.stateTime * (this.phase === 2 ? 9 : 4)) * 0.3;
-        if (m.coreMat) m.coreMat.color.setRGB(
-          this.bossKind === 'g_strain' ? 0.5 * pulse : 1.0 * pulse,
-          this.bossKind === 'g_strain' ? 1.0 * pulse : 0.3 * pulse,
-          this.bossKind === 'g_strain' ? 0.3 * pulse : 0.1 * pulse
-        );
+        const tint = this.bossKind === 'g_strain' ? [0.5, 1.0, 0.3]
+          : this.bossKind === 'sheriff' ? [1.0, 0.72, 0.18] : [1.0, 0.3, 0.1];
+        if (m.coreMat) m.coreMat.color.setRGB(tint[0] * pulse, tint[1] * pulse, tint[2] * pulse);
         if (m.glow) m.glow.material.opacity = 0.35 + pulse * 0.4;
       } else {
         m.head.rotation.x = 0.26 + Math.sin(this.walkPhase * 0.7) * 0.12;

@@ -14,19 +14,14 @@
 // retry after death (or a skipped scene) lands in the same place.
 // ============================================================
 import * as THREE from 'three';
-import { ZOMBIE_VARIANTS, makeTrucker } from '../entities/models.js';
+import { ZOMBIE_VARIANTS } from '../entities/models.js';
+import { Ally } from './ally.js';
 
 const PI = Math.PI;
 
 /* where Wes takes cover in the laundromat */
 const WES_POST = { x: 1.2, z: -4.35 };
 
-const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-/** rotate `a` toward `b` at up to `rate` rad/s, the short way round */
-const turnToward = (a, b, rate, dt) => {
-  const d = wrapPi(b - a);
-  return a + Math.sign(d) * Math.min(Math.abs(d), rate * dt);
-};
 
 /* drawbridge geometry (pr_bridge): leaves hinge at z = ±6 */
 const HINGE = 6;
@@ -101,7 +96,7 @@ export class Prologue {
       this.game.ui.dialogue('LOCKED', 'The doors are barred from inside.', [{ label: 'CLOSE', value: 'x' }]);
       return;
     }
-    if (door.to.cinematic === 'prologue_end' && !this._busy) this.runEnding();
+    if (door.to.cinematic === 'prologue_end' && !this._busy) this.runHandoff();
   }
 
   /* ==========================================================
@@ -212,106 +207,17 @@ export class Prologue {
   /* ==========================================================
      SUDS & SPIN
      ========================================================== */
-  /** Wes behind the counter with his revolver */
+  /** Wes behind the counter with his revolver (see ally.js) */
   placeWes() {
-    const zone = this.game.walkZone;
-    const fig = makeTrucker();
-    fig.root.position.set(WES_POST.x, 0, WES_POST.z);
-    fig.root.rotation.y = 0;
-    fig.armR.rotation.x = -0.6;
-    zone.group.add(fig.root);
-    this.wesFig = fig;
-    this._wesT = 0;
-    this.wesAim = { cooldown: 1.4, target: null, holdBark: 0 };
-    this.wesShots = 0;
+    this.wesAlly?.remove();
+    this.wesAlly = new Ally(this.game, { ...WES_POST, yaw: 0 }, { range: 11 });
   }
 
-  /**
-   * Wes fights. He covers Nora from behind the counter: picks the zombie
-   * closest to her, turns, raises the revolver and fires every couple of
-   * seconds. He is a decent shot, not a turret — most rounds land, some
-   * do not — so the player still has to carry the fight.
-   */
-  updateWes(dt) {
-    const f = this.wesFig, g = this.game;
-    if (!f || !f.root.parent) { this.wesFig = null; return; }
-    const w = this.wesAim;
-    this._wesT += dt;
-    w.cooldown -= dt;
-    w.holdBark = Math.max(0, w.holdBark - dt);
-    const wx = f.root.position.x, wz = f.root.position.z;
+  updateWes(dt) { this.wesAlly?.update(dt); }
 
-    // keep a target while it is a threat; otherwise cover whoever is nearest Nora
-    if (!w.target || !w.target.alive || w.target.downed || !g.enemies.includes(w.target)) {
-      w.target = null;
-      let best = null, bestD = Infinity;
-      for (const e of g.enemies) {
-        if (!e.alive || e.downed || e.type !== 'zombie') continue;
-        if (Math.hypot(e.x - wx, e.z - wz) > 11) continue;
-        const d = Math.hypot(e.x - g.player.x, e.z - g.player.z);
-        if (d < bestD) { bestD = d; best = e; }
-      }
-      w.target = best;
-    }
-
-    const t = w.target;
-    if (!t) {
-      // nothing to shoot: lower the gun, shift his weight
-      f.root.rotation.y = turnToward(f.root.rotation.y, Math.sin(this._wesT * 0.6) * 0.3, 3, dt);
-      f.armR.rotation.x += (-0.6 - f.armR.rotation.x) * Math.min(1, dt * 5);
-      f.armL.rotation.x += (0 - f.armL.rotation.x) * Math.min(1, dt * 5);
-      return;
-    }
-
-    const want = Math.atan2(t.x - wx, t.z - wz);
-    f.root.rotation.y = turnToward(f.root.rotation.y, want, 7, dt);
-    f.armR.rotation.x += (-1.52 - f.armR.rotation.x) * Math.min(1, dt * 9);
-    f.armL.rotation.x += (-1.25 - f.armL.rotation.x) * Math.min(1, dt * 9);
-    const onTarget = Math.abs(wrapPi(want - f.root.rotation.y)) < 0.2 && f.armR.rotation.x < -1.35;
-    if (w.cooldown > 0 || !onTarget) return;
-
-    // never through Nora: hold fire while she is in the line
-    const p = g.player;
-    const lx = t.x - wx, lz = t.z - wz, len = Math.hypot(lx, lz) || 1;
-    const along = ((p.x - wx) * lx + (p.z - wz) * lz) / len;
-    const off = Math.abs((p.x - wx) * lz - (p.z - wz) * lx) / len;
-    if (along > 0 && along < len && off < 0.65) {
-      w.cooldown = 0.4;
-      if (!w.holdBark) { g.ui.subtitle('WES: "Get out of my line, Deputy!"', 1800); w.holdBark = 6; }
-      return;
-    }
-    this.wesFire(t, len);
-  }
-
-  wesFire(t, dist) {
-    const g = this.game, f = this.wesFig, w = this.wesAim;
-    w.cooldown = 1.5 + Math.random() * 0.8;
-    this.wesShots++;
-    const m = f.muzzle.getWorldPosition(new THREE.Vector3());
-    const pan = Math.max(-1, Math.min(1, (m.x - g.player.x) * 0.08));
-    g.audio.gunshot('handgun', pan);
-    g.fx.flashPool.flash(m.x, m.y, m.z, { color: 0xffd080, size: 0.7, life: 0.06 });
-    g.fx.smoke.spawn(m.x, m.y, m.z, { scale: 0.25, life: 0.5, opacity: 0.35, vy: 0.4 });
-    g.emitNoise(f.root.position.x, f.root.position.z, 0.7, 12);
-    f.armR.rotation.x -= 0.35;                        // recoil kick
-    const hitChance = dist < 6 ? 0.85 : 0.7;
-    if (Math.random() < hitChance) {
-      const dir = Math.atan2(t.x - f.root.position.x, t.z - f.root.position.z);
-      t.damage(17 + Math.random() * 8, {
-        source: 'ally', type: 'bullet', dir,
-        point: { x: t.x, y: 1.2 + Math.random() * 0.25, z: t.z },
-      });
-      g.audio.hitFlesh(pan);
-      if (!t.alive && Math.random() < 0.5) {
-        g.ui.subtitle(['WES: "Got one!"', 'WES: "Stay down!"', 'WES: "That\'s for the windows."'][Math.floor(Math.random() * 3)], 1800);
-      }
-    } else {
-      // a miss chips the wall behind it
-      const mx = t.x + (Math.random() - 0.5) * 0.8, mz = t.z + 0.6;
-      g.fx.sparks(mx, 1.0 + Math.random() * 0.8, mz, { color: 0xffbb66, size: 0.22, life: 0.05 });
-      g.audio.hitWall(pan);
-    }
-  }
+  /** how many rounds Wes has fired this fight (tests read this) */
+  get wesShots() { return this.wesAlly?.shots ?? 0; }
+  get wesFig() { return this.wesAlly?.fig ?? null; }
 
   async runMeeting() {
     const g = this.game;
@@ -424,7 +330,8 @@ export class Prologue {
     this.stage = 'escape';
     g.scenario.setFlag('pr_wave_clear');
     // the wave corpses stay where they fell
-    if (this.wesFig) { this.wesFig.root.parent?.remove(this.wesFig.root); this.wesFig.dispose(); this.wesFig = null; }
+    this.wesAlly?.remove();
+    this.wesAlly = null;
     await g.cine.play(async (c) => {
       const nora = c.actor('nora', 'hale', { x: g.player.x, z: g.player.z, yaw: g.player.yaw });
       const wes = c.actor('wes', 'calloway', { x: 1.2, z: -4.35, yaw: 0 });
@@ -584,7 +491,8 @@ export class Prologue {
   /* ==========================================================
      THE SHERIFF'S BUILDING
      ========================================================== */
-  async runEnding() {
+  /** Nora reaches the Sheriff's Office: the prologue hands over to chapter 1 */
+  async runHandoff() {
     const g = this.game;
     this._busy = true;
     this.stage = 'done';
@@ -599,18 +507,14 @@ export class Prologue {
       await c.wait(0.5);
       c.sfx('doorCreak', 0, 1.6);
       await c.walk(nora, [[0, -16.2]], 0.9);
-      await c.black(true, 1.4);
+      await c.black(true, 1.2);
       c.remove('nora');
-      await c.card('HOLLOW CREEK', 'PROLOGUE COMPLETE · TO BE CONTINUED', 3.6, { black: true });
+      await c.card('HOLLOW CREEK COUNTY SHERIFF\'S OFFICE', '1:20 AM', 2.8, { black: true });
     });
-    const s = g.stats;
-    const mins = Math.floor(g.playTime / 60000), secs = Math.floor(g.playTime / 1000) % 60;
-    await g.ui.modal('PROLOGUE COMPLETE',
-      `<p>Nora made it to the county sheriff's building. Wes is somewhere on the far side of the creek.</p>
-       <p style="color:#8d8779">TIME ${mins}:${String(secs).padStart(2, '0')} · KILLS ${s.kills} · SHOTS ${s.shotsFired}</p>`,
-      [{ label: 'TITLE', value: 'title' }]);
+    // the prologue is over; the chapter script owns the rest of the night
+    this.active = false;
     this._busy = false;
-    g.toTitle();
+    await g.chapter.enterBuilding();
   }
 
   /* ---------------- helpers ---------------- */

@@ -25,7 +25,7 @@
 // is what lets a skipped crash still leave the wreck burning on the bridge.
 // ============================================================
 import * as THREE from 'three';
-import { makePlayer, makeTrucker, makeZombie } from '../entities/models.js';
+import { makePlayer, makeTrucker, makeZombie, makeBoss } from '../entities/models.js';
 import { VEHICLE_BUILDERS } from '../world/vehicles.js';
 import { Flame } from '../world/effects.js';
 
@@ -309,6 +309,7 @@ export class Cinematic {
     this.remove(id);
     const model = kind === 'calloway' ? makeTrucker()
       : kind === 'zombie' ? makeZombie(Math.floor(Math.random() * 6))
+      : kind === 'sheriff' ? makeBoss('sheriff')
       : makePlayer(kind);
     model.root.position.set(x, y, z);
     model.root.rotation.y = yaw;

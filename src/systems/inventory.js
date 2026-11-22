@@ -5,7 +5,9 @@
 // ============================================================
 import { ITEMS, WEAPONS, findRecipe, itemDef, ammoPoolFor } from './items.js';
 
-export const MAX_SLOTS = 10;
+// 12 slots: keys leave the bag once used and files are never carried, so this
+// covers the critical path with room for herbs and ammo
+export const MAX_SLOTS = 12;
 export const BOX_CAPACITY = 50;
 
 let _uid = 1;

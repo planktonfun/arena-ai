@@ -1,8 +1,10 @@
-# DARKFALL — R.P.D.
+# HOLLOW CREEK
 
-A 1998-style survival horror game in the spirit of *Resident Evil 2*: a sprawling overrun
-police station, fixed cameras, tank controls, ink-ribbon saves, and a dual-route
-**Zapping** system where the second playthrough inherits the world the first one left behind.
+A PS1-style survival horror game: fixed cameras, tank controls, typewriter saves and a
+building that keeps moving while you read your inventory. One night in a river town:
+county deputy **Nora Hale** and long-haul trucker **Wes Calloway** meet in an all-night
+laundromat, are split up on the drawbridge, and fight their way through the Hollow Creek
+County Sheriff's Office to a 5 A.M. train out.
 
 Vanilla ES6 modules + a vendored copy of Three.js. No build step, no framework, no bundler.
 
@@ -11,51 +13,51 @@ Vanilla ES6 modules + a vendored copy of Three.js. No build step, no framework, 
 ## Run it
 
 ```bash
-cd rpd-darkfall
 node server.js 5174      # or: npm start
 ```
 
-Open `http://localhost:5174`.
-
-Deep links for testing:
+Open `http://localhost:5174` and choose **NEW GAME**.
 
 | URL | Effect |
 |---|---|
-| `/?auto=1` | skip the title, start Leon / Scenario A |
-| `/?auto=1&char=claire&scen=b` | Claire, Scenario B |
-| `/?auto=1&room=library` | warp straight into a room |
-| `/?auto=1&debug=1` | open the sandbox panel |
+| `/?auto=1` | skip the title and start the story (Route 9 prologue) |
+| `/?auto=1&chapter=1` | jump straight into the Sheriff's Office |
+| `/?auto=1&room=parking` | jump into one room of the Sheriff's Office |
+| `&debug=1` | open the sandbox panel |
 
 ---
 
-## Prologue — Hollow Creek
+## The story, in order
 
-**PROLOGUE — HOLLOW CREEK** on the title screen (or `/?auto=1&prologue=1`) plays a
-self-contained opening chapter with original characters: Deputy **Nora Hale** (playable)
-and long-haul trucker **Wes Calloway**.
+**Prologue** (`src/world/prologueRooms.js`, `src/systems/prologue.js`): Route 9 → Suds & Spin
+laundromat (Nora meets Wes; hold the room with him) → Hollow Creek Bridge (the tanker crash
+splits them) → Front Street → the Sheriff's Office doors.
 
-| Map | What happens |
-|---|---|
-| `pr_route9` — Route 9, county line | *Cutscene:* Nora's patrol car and Wes's rig arrive separately. Free roam; the laundromat is the only light. |
-| `pr_laundromat` — Suds & Spin | *Cutscene:* they meet. Then the dead break in — hold the room while Wes hides behind the counter. |
-| `pr_bridge` — Hollow Creek Bridge | *Cutscene:* the drive into town, the drawbridge opening, a runaway tanker, the fire that splits them up. Nora continues on the town side. |
-| `pr_front_street` — Front Street | Fight up the street to the county sheriff's building; a closing scene ends the chapter. |
+**Chapter 1 — the Sheriff's Office** (rooms in `src/world/cameraZones.js`, beats in
+`src/systems/chapter.js`). Every step is a scenario flag, so saves and retries resume it:
 
-Cutscenes run in-engine (`src/systems/cinematic.js`): letterbox, camera cuts and pans,
-dialogue lines, title cards, actors, vehicles, explosions. **Enter / Esc / E skips**; a
-skipped scene still leaves the world in its end state. The story beats live in
-`src/systems/prologue.js`, the maps in `src/world/prologueRooms.js`, the vehicles in
-`src/world/vehicles.js`. End-to-end check: `node test/prologue.mjs [screenshotDir]`.
+| # | Where | What | Unlocks |
+|---|---|---|---|
+| 1 | Front Desk | Sgt. Pruitt's briefing | the objective chain |
+| 2 | East Hall | lieutenant's desk → **Records Key** | Records Room |
+| 3 | Records Room | **Dispatch Key**, personnel roster (Marsh, badge 417) | Dispatch, the locker code |
+| 4 | Detective Bureau | Marsh's locker, code **417** → **Main Fuse** + shotgun | the generator |
+| 5 | Dispatch | fire panel → `stairs_open`, armory cage (magnum part A) | the basement |
+| 6 | Motor Pool (B1) | Wes arrives; **Jerry Can**; generator (fuse + diesel) → `power_on` | radio, electric doors |
+| 7 | Dispatch | radio call → culvert route, hatch code **1937** | the ending route |
+| 8 | Holding Cells (B1) | **M.E. Keycard** | Medical Examiner (needs power too) |
+| 9 | Medical Examiner (B2) | Wes joins; the Sheriff (boss); keypad **1937** → storm culvert | THE END |
+
+`node test/fullgame.mjs` checks the lock graph for softlocks and then plays the whole game
+from the title screen to the end card.
+
+---
 
 ## Starting a game
 
-Title → **NEW GAME** → pick a survivor → pick a route. **CLEAR ALL SAVES** wipes save
-slots, cleared-route metadata and Zapping carryover behind a confirmation dialog. Both the big cards and the footer
-buttons work (the cards are ordinary `<button>`s, wired as real click targets — they used
-to be decorative, which made the menu look frozen).
-
-The title's keyboard navigation yields to an open modal, so `Enter` confirms the picker
-instead of re-triggering NEW GAME and bouncing you back a step.
+Title → **NEW GAME** starts the prologue; the story continues into the Sheriff's Office
+without a break. **CONTINUE** loads a typewriter save (Main Lobby, Photo Lab, Motor Pool).
+**CLEAR ALL SAVES** wipes save slots behind a confirmation dialog.
 
 **Saves and the preview sandbox.** The in-app preview runs the game inside
 `<iframe sandbox="allow-scripts">`, where any `localStorage` access throws `SecurityError`.
@@ -84,51 +86,19 @@ is opened directly.
 ## The building
 
 ```
-      2F   [S.T.A.R.S. OFFICE]        [LIBRARY]
-                  |                       |
-      1F   [WEST CORRIDOR] --- [MAIN HALL] --- [EAST CORRIDOR]
-             |        |             |
-        [OPERATIONS][DARK ROOM]      |
-      B1                            [JAIL] --- [PARKING GARAGE]
-                                                 |
-      B2                                       [LAB]
+                     [FRONT DESK]
+                          |
+   [WEST HALL] ------ [MAIN LOBBY] ------ [EAST HALL]
+    |    |    |           | basement stairs     |        |
+ [DISPATCH] [PHOTO LAB]   |               [DET. BUREAU]  |
+      [RECORDS ROOM]      |                              |
+  B1                 [MOTOR POOL] ----------- [HOLDING CELLS]
+                          |
+  B2              [MEDICAL EXAMINER] -> storm culvert (ending)
 ```
 
-| Room | Role | Gate |
-|---|---|---|
-| **Main Hall** | hub, 3 medallion pedestals, item box | — |
-| **West Corridor** | doors to Operations / Library / Dark Room | club key, spade key |
-| **Dark Room** | safe room: typewriter + item box | — |
-| **Operations** | vault release switch → magnum parts | key |
-| **Library** | licker territory, shotgun, lion medallion | decoy — running here is death |
-| **S.T.A.R.S. Office** | heart key, spark shot, notes | — |
-| **Jail** | cells, diamond key | `jail_open` flag |
-| **Parking Garage** | Tyrant arena, elevator shortcut, barrels | `stairs_open` flag |
-| **Lab** | vaccine, G-strain encounter, ending | diamond key |
-
-**Shortcuts:** three medallions in the hall set `stairs_open` (hall ↔ parking).
-Wiring the parking elevator (`cord` for Leon, `hook` for Claire) makes a permanent
-two-way shortcut and is the main route-efficiency payoff.
-
----
-
-## The Zapping system (Scenario A → B)
-
-Finish a route and the game writes a carryover blob (`localStorage: rpd_darkfall_zap_v1`):
-
-* **World switches carry over** — `stairs_open`, `vault_open`, `jail_open`, `elevator_fixed`,
-  `fuse_installed` stay exactly as the first protagonist left them.
-* **Containers stay empty** — loot is tracked as `"roomId:itemIndex"`, so items taken in
-  run A do not respawn in run B.
-* **Bosses stay dead** — `bossesKilled` is inherited; you will not fight the Tyrant twice.
-* **The Item Box transfers** — anything you stashed before the ending is in your pockets
-  at the start of the next route.
-* **Keys are contradictory** — `whichKey()` returns *your* exclusive key on A and *your
-  partner's* key on B, because the first protagonist already took theirs. Exclusive quest
-  items follow the same rule (`cord` ↔ `hook`).
-
-The second run is therefore shorter in some places and harder in others: Scenario B adds
-+18% enemy HP, +22% damage, two extra spawns per room and 15% less starting ammo.
+Internal room ids (`main_hall`, `operations`, `library`, `parking`, `lab`, ...) are kept from
+the earlier build so saves and tests stay stable; the names above are what the player sees.
 
 ---
 

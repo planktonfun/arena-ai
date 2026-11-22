@@ -785,7 +785,108 @@ export function makeLicker(variant = 0) {
 /* ------------------------------------------------------------------ */
 /* BOSS — the Tyrant / G-strain silhouette: huge, asymmetrical.        */
 /* ------------------------------------------------------------------ */
+/**
+ * SHERIFF HOLLIS BRANDT — Hollow Creek's final threat.
+ *
+ * He went to the Kessler plant at nine and came back with HC-7 in his blood.
+ * Still in the county tan and the campaign hat, but the left arm has become
+ * a fungal limb with three hooked claws, and a sac of glowing spores has
+ * burst through the left shoulder. The sac is the core the boss AI pulses.
+ */
+function makeSheriffBoss() {
+  const h = makeHumanoid({
+    skin: 0x9c8c72, torso: 0x8e7b4e, legs: 0x3a3424, hair: 0x2a2018,
+    scale: 1.58, bulk: 1.38, coat: false, torn: true,
+  });
+  const S = 1.58;
+  const headY = h.head.position.y;
+
+  // campaign hat: wide flat brim, pinched crown, dark band
+  const brim = box(0.66 * S * 0.62, 0.035 * S, 0.66 * S * 0.62, 0x5a4a2c);
+  brim.position.set(0, headY + 0.14 * S, 0);
+  h.rig.add(brim);
+  const crown = box(0.24 * S, 0.16 * S, 0.24 * S, 0x6a5834);
+  crown.position.set(0, headY + 0.23 * S, 0);
+  crown.rotation.y = Math.PI / 4;
+  h.rig.add(crown);
+  const band = box(0.25 * S, 0.035 * S, 0.25 * S, 0x2a2014);
+  band.position.set(0, headY + 0.17 * S, 0);
+  band.rotation.y = Math.PI / 4;
+  h.rig.add(band);
+
+  // eyes gone milky yellow
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xe8d060 });
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.BoxGeometry(0.05 * S, 0.035 * S, 0.02), eyeMat);
+    eye.position.set(sx * 0.055 * S, headY + 0.02 * S, 0.145 * S);
+    h.rig.add(eye);
+  }
+
+  // the star, cracked
+  const star = box(0.08 * S, 0.08 * S, 0.02, 0xc8a030);
+  star.position.set(0.12 * S, h.hipY + 0.42 * S, 0.135 * S * 1.38);
+  h.rig.add(star);
+  const crack = box(0.012, 0.09 * S, 0.025, 0x2a1a0a);
+  crack.position.copy(star.position); crack.position.z += 0.005;
+  crack.rotation.z = 0.5;
+  h.rig.add(crack);
+  // duty belt
+  const belt = box(0.62 * S * 0.9, 0.07 * S, 0.3 * S * 1.38, 0x1a1410);
+  belt.position.y = h.hipY + 0.04 * S;
+  h.rig.add(belt);
+
+  // the left arm: swollen upper arm, a thick fungal forearm, three claws
+  const growth = 0xc8c8a0, growthDark = 0x8a8a5a;
+  const upper = box(0.34, 0.5, 0.36, growthDark);
+  upper.position.set(0, -0.25, 0);
+  upper.scale.set(1.4, 1.1, 1.3);
+  h.armL.add(upper);
+  const fore = h.armL.userData.fore;
+  const club = box(0.38, 0.62, 0.4, growth);
+  club.position.set(0, -0.34, 0);
+  fore.add(club);
+  for (let i = 0; i < 5; i++) {
+    const nod = box(0.12, 0.12, 0.12, i % 2 ? growth : 0xe0dcb0);
+    nod.position.set((i % 3 - 1) * 0.16, -0.1 - i * 0.11, (i % 2 ? 0.2 : -0.18));
+    fore.add(nod);
+  }
+  for (const cx of [-0.12, 0, 0.12]) {
+    const claw = box(0.05, 0.34, 0.05, 0x4a4434);
+    claw.position.set(cx, -0.78, 0.06);
+    claw.rotation.x = 0.35;
+    fore.add(claw);
+  }
+
+  // the spore sac on the left shoulder: the weak point, glowing
+  const coreMat = new THREE.MeshBasicMaterial({ color: 0xe8b030 });
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.2 * S * 0.8, 8, 6), coreMat);
+  core.position.set(-0.26 * S, h.hipY + 0.62 * S, -0.04);
+  h.rig.add(core);
+  for (let i = 0; i < 4; i++) {
+    const n = box(0.1, 0.1, 0.1, growth);
+    n.position.set(-0.2 * S + (i - 1.5) * 0.08, h.hipY + 0.5 * S + (i % 2) * 0.1, 0.1 - i * 0.05);
+    h.rig.add(n);
+  }
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+    color: 0xffc040, transparent: true, opacity: 0.6,
+    blending: THREE.AdditiveBlending, depthWrite: false, map: glowTexture(),
+  }));
+  glow.scale.setScalar(1.1);
+  glow.position.copy(core.position);
+  h.rig.add(glow);
+
+  h.core = core;
+  h.coreMat = coreMat;
+  h.glow = glow;
+  h.isBoss = true;
+  h.height = 2.75;
+  h.kind = 'sheriff';
+  h.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+  return h;
+}
+
 export function makeBoss(kind = 'tyrant') {
+  if (kind === 'sheriff') return makeSheriffBoss();
   const isTyrant = kind === 'tyrant';
   const h = makeHumanoid({
     skin: isTyrant ? 0x9a9a8a : 0x7a8a6a,

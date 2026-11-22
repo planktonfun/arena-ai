@@ -20,14 +20,16 @@ const el = (tag, attrs = {}, html = '') => {
 };
 
 const FLAGS = [
-  ['stairs_open', 'Stairwell open'],
-  ['jail_open', 'Jail gate open'],
-  ['vault_open', 'Vault released'],
-  ['locker_open', 'S.T.A.R.S. locker'],
-  ['fuse_installed', 'Lab power on'],
-  ['elevator_fixed', 'Elevator rewired'],
-  ['vaccine_taken', 'Vaccine taken'],
-  ['boss_trigger', 'Boss triggered'],
+  ['ch1_started', 'In the Sheriff\'s Office'],
+  ['stairs_open', 'Basement stairs open'],
+  ['vault_open', 'Armory cage open'],
+  ['locker_open', 'Marsh\'s locker open'],
+  ['wes_reunited', 'Wes reunited'],
+  ['power_on', 'Generator power on'],
+  ['radio_called', 'Radio call made'],
+  ['wes_in_lab', 'Wes in the M.E. office'],
+  ['boss_sheriff_dead', 'Sheriff killed'],
+  ['hatch_open', 'Flood hatch open'],
 ];
 
 export class DebugPanel {
@@ -130,7 +132,7 @@ export class DebugPanel {
       this.btn('ALL AMMO x3', () => ['ammo_handgun', 'ammo_shotgun', 'ammo_magnum', 'ammo_bowgun', 'ammo_spark'].forEach((k) => g.giveItem(k, 3))),
     );
     this.row(
-      this.btn('ALL KEYS', () => ['club_key', 'spade_key', 'heart_key', 'diamond_key', 'lion_medallion', 'unicorn_medallion', 'maiden_medallion'].forEach((k) => g.giveItem(k, 1))),
+      this.btn('ALL KEYS', () => ['records_key', 'dispatch_key', 'me_keycard', 'fuse', 'jerry_can'].forEach((k) => g.giveItem(k, 1))),
       this.btn('ALL WEAPONS', () => Object.values(WEAPONS).forEach((w) => g.giveItem(`weapon_${w.id}`, 1))),
     );
     this.row(
@@ -150,28 +152,19 @@ export class DebugPanel {
     }
     this.body.appendChild(frow);
 
-    this.row(
-      this.btn('MEDALLIONS 3/3', () => { ['lion', 'unicorn', 'maiden'].forEach((m) => g.medallionsPlaced.add(m)); g.scenario.medallionsPlaced = new Set(g.medallionsPlaced); g.refreshPedestals(); }),
-      this.btn('CLEAR MEDALLIONS', () => { g.medallionsPlaced.clear(); g.scenario.medallionsPlaced = new Set(); g.refreshPedestals(); }),
-    );
 
-    this.section('ZAPPING');
-    const sc = g.scenario;
-    const zap = SaveSystem.readZap();
+    this.section('STORY');
+    const fl = g.scenario.flags;
     this.body.appendChild(el('div', { style: 'color:#6fae85;line-height:1.7;font-size:9px' },
-      `CHAR ${sc.char.name}<br>SCENARIO ${sc.scenario.toUpperCase()}<br>RUN #${sc.runNumber || 1}<br>
-       ZAP BLOB ${zap ? 'PRESENT (' + CHARACTERS[zap.from.character].name.split(' ')[0] + ' ' + zap.from.scenario.toUpperCase() + ')' : 'none'}<br>
-       STASH ${sc.stash.length} · LOOTED ${sc.looted.size} · BOSSES ${sc.bossesKilled.size}`));
+      `PROLOGUE ${g.prologue.active ? g.prologue.stage : 'done/off'}<br>
+       CHAPTER ${g.chapter.active ? 'active' : 'off'} · POWER ${fl.power_on ? 'on' : 'off'} · BOSS ${fl.boss_sheriff_dead ? 'dead' : 'alive'}`));
     this.row(
-      this.btn('WRITE ZAP', () => {
-        SaveSystem.writeZap(sc, { stash: g.itemBox.items.map((i) => ({ kind: i.kind, qty: i.qty })), medallions: [...g.medallionsPlaced] });
-        g.toast('ZAP WRITTEN');
-      }),
-      this.btn('CLEAR ZAP', () => { SaveSystem.clearZap(); g.toast('ZAP CLEARED'); }),
+      this.btn('NEW STORY', () => g.prologue.begin()),
+      this.btn('OFFICE: FRONT DESK', () => g.chapter.debugStart('checkpoint')),
     );
     this.row(
-      this.btn('ZAP → OTHER ROUTE', () => g.offerZapRun()),
-      this.btn('JUMP TO ENDING', () => g.finishRun('true_escape')),
+      this.btn('B1 WITH POWER', () => g.chapter.debugStart('parking', ['stairs_open', 'locker_open', 'wes_reunited', 'power_on'])),
+      this.btn('M.E. OFFICE', () => g.chapter.debugStart('lab', ['stairs_open', 'wes_reunited', 'power_on', 'radio_called'])),
     );
 
     /* ---- save / difficulty ---- */

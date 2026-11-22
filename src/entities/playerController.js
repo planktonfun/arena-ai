@@ -494,7 +494,7 @@ export class PlayerController {
     this.biteTimer -= dt;
     if (this.biteTimer <= 0) {
       this.biteTimer = 1.1;
-      const dmg = (e.damage_ ?? 12) * 0.42;
+      const dmg = this.game.godmode ? 0 : (e.damage_ ?? 12) * 0.42;
       this.invuln = 0;
       this.hp = Math.max(0, this.hp - dmg);
       this.game.stats.damageTaken += dmg;
@@ -1001,6 +1001,7 @@ export class PlayerController {
   /* ------------------------------------------------------------ */
   damage(amount, opts = {}) {
     if (!this.alive || this.invuln > 0) return;
+    if (this.game.godmode) return;            // sandbox GOD toggle
     this.hp = Math.max(0, this.hp - amount);
     this.game.stats.damageTaken += amount;
     this.game.camera.addShake(Math.min(1.1, amount * 0.05));

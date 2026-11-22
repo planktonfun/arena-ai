@@ -38,9 +38,9 @@ const ICONS = {
 export const ITEMS = {
   /* ----- weapons ----- */
   weapon_knife: { kind: 'weapon_knife', name: 'COMBAT KNIFE', category: 'weapon', weapon: 'knife', stack: 1, icon: ICONS.handgun, desc: 'Standard issue. Never runs out. Aim, then FIRE for a slash.' },
-  weapon_handgun: { kind: 'weapon_handgun', name: 'BROWNING HP', category: 'weapon', weapon: 'handgun', stack: 1, icon: ICONS.handgun, desc: '9mm sidearm. Reliable, unremarkable. Aim for the head.' },
-  weapon_shotgun: { kind: 'weapon_shotgun', name: 'REMINGTON M1100', category: 'weapon', weapon: 'shotgun', stack: 1, icon: ICONS.shotgun, desc: 'Wide spread. Puts shamblers down and gives you room.' },
-  weapon_magnum: { kind: 'weapon_magnum', name: '.44 MAGNUM', category: 'weapon', weapon: 'magnum', stack: 1, icon: ICONS.magnum, desc: 'Assembled from Operations and S.T.A.R.S. parts. Devastating.' },
+  weapon_handgun: { kind: 'weapon_handgun', name: 'SERVICE PISTOL', category: 'weapon', weapon: 'handgun', stack: 1, icon: ICONS.handgun, desc: 'County-issue 9mm. Reliable, unremarkable. Aim for the head.' },
+  weapon_shotgun: { kind: 'weapon_shotgun', name: 'PUMP SHOTGUN', category: 'weapon', weapon: 'shotgun', stack: 1, icon: ICONS.shotgun, desc: 'Det. Marsh\'s 12 gauge. Wide spread; puts shamblers down and gives you room.' },
+  weapon_magnum: { kind: 'weapon_magnum', name: '.44 MAGNUM', category: 'weapon', weapon: 'magnum', stack: 1, icon: ICONS.magnum, desc: 'Assembled from the armory frame and the detective\'s barrel. Devastating.' },
   weapon_bowgun: { kind: 'weapon_bowgun', name: 'BOWGUN', category: 'weapon', weapon: 'bowgun', stack: 1, icon: ICONS.bowgun, desc: 'Silent. Does not attract the building. Slow to reload.' },
   weapon_spark: { kind: 'weapon_spark', name: 'SPARK SHOT', category: 'weapon', weapon: 'sparkshot', stack: 1, icon: ICONS.spark, desc: 'Improvised capacitor weapon. Stuns and arcs between targets.' },
 
@@ -75,15 +75,29 @@ export const ITEMS = {
   maiden_medallion: { kind: 'maiden_medallion', name: 'MAIDEN MEDALLION', category: 'medallion', stack: 1, icon: ICONS.medallion, desc: 'Heavy bronze. A veiled figure. Fits the hall pedestal.' },
 
   /* ----- quest / mix parts ----- */
-  magnum_part_a: { kind: 'magnum_part_a', name: 'MAGNUM PART A', category: 'part', stack: 1, icon: ICONS.part, desc: 'Lower receiver, from the Operations vault. Combine with PART B.' },
-  magnum_part_b: { kind: 'magnum_part_b', name: 'MAGNUM PART B', category: 'part', stack: 1, icon: ICONS.part, desc: 'Barrel assembly, from the S.T.A.R.S. office. Combine with PART A.' },
-  fuse: { kind: 'fuse', name: 'MAIN FUSE', category: 'quest', stack: 1, icon: ICONS.fuse, desc: 'Pulls from the Operations junction box. The lab has no power without it.' },
+  magnum_part_a: { kind: 'magnum_part_a', name: 'MAGNUM PART A', category: 'part', stack: 1, icon: ICONS.part, desc: 'Frame and cylinder, from the Dispatch armory cage. Combine with PART B.' },
+  magnum_part_b: { kind: 'magnum_part_b', name: 'MAGNUM PART B', category: 'part', stack: 1, icon: ICONS.part, desc: 'Barrel assembly, from the Detective Bureau. Combine with PART A.' },
+  fuse: { kind: 'fuse', name: 'MAIN FUSE', category: 'quest', stack: 1, icon: ICONS.fuse, desc: 'The motor pool generator\'s main fuse. Marsh locked it away so nobody could power the cell block.' },
   cord: { kind: 'cord', name: 'EXTENSION CORD', category: 'quest', stack: 1, icon: ICONS.cord, desc: 'Long industrial cord. Powers the parking elevator.' },
   hook: { kind: 'hook', name: 'LIFTING HOOK', category: 'quest', stack: 1, icon: ICONS.cord, desc: 'Heavy hook and chain. Can force the sealed parking shutter.' },
   vaccine: { kind: 'vaccine', name: 'G-VACCINE', category: 'quest', stack: 1, icon: ICONS.vaccine, desc: 'The sample the whole night was about. Getting out with it is the point.' },
   film_unused: { kind: 'film_unused', name: 'ROLL OF FILM', category: 'quest', stack: 1, icon: ICONS.film, desc: 'Undeveloped film. Worth developing in the dark room.' },
 
   /* ----- save / files ----- */
+  /* ---- Hollow Creek: Sheriff's Office ---- */
+  records_key: { kind: 'records_key', name: 'RECORDS KEY', category: 'key', stack: 1, icon: ICONS.key, desc: 'Brass key on a paper tag: RECORDS ROOM, west hall.' },
+  dispatch_key: { kind: 'dispatch_key', name: 'DISPATCH KEY', category: 'key', stack: 1, icon: ICONS.key, desc: 'Steel key on a red fob: DISPATCH, west hall.' },
+  me_keycard: { kind: 'me_keycard', name: 'M.E. KEYCARD', category: 'key', stack: 1, icon: ICONS.file, desc: 'Dr. June Okafor, County Medical Examiner. Opens the B2 office from the motor pool. Needs power.' },
+  jerry_can: { kind: 'jerry_can', name: 'JERRY CAN', category: 'quest', stack: 1, icon: ICONS.part, desc: 'Five gallons of diesel. Enough to run the generator until dawn.' },
+  sample_case: { kind: 'sample_case', name: 'SAMPLE CASE', category: 'quest', stack: 1, icon: ICONS.vaccine, desc: 'Dr. Okafor\'s sealed tissue samples. Proof of what Kessler put in the water.' },
+  file_shiftlog: { kind: 'file_shiftlog', name: 'NIGHT SHIFT LOG', category: 'file', stack: 1, icon: ICONS.file, desc: '"21:04 Sheriff Brandt and 3 units to the Kessler plant: sick workers. 22:41 Brandt back ALONE, arm burned, won\'t talk. Marsh put him in cell 4. 23:30 power out."' },
+  file_roster: { kind: 'file_roster', name: 'PERSONNEL ROSTER', category: 'file', stack: 1, icon: ICONS.file, desc: '"Det. Gil Marsh, badge 417. (Note: Marsh uses his badge number for EVERYTHING, locker included. Tell him to change it.)"' },
+  file_kessler: { kind: 'file_kessler', name: 'KESSLER COMPLAINT FILE', category: 'file', stack: 1, icon: ICONS.file, desc: '"Three wells by the Millrace tested positive for HC-7 runoff. Kessler Agrochemical denies dumping. Dr. Okafor wants tissue from every body."' },
+  file_board: { kind: 'file_board', name: 'CASE BOARD NOTES', category: 'file', stack: 1, icon: ICONS.file, desc: '"Every victim drank Millrace well water. Kessler tankers seen on Route 9 after midnight. Okafor says the growth in the lungs is ALIVE."' },
+  file_dispatchlog: { kind: 'file_dispatchlog', name: 'DISPATCH LOG', category: 'file', stack: 1, icon: ICONS.file, desc: '"23:28 Marsh pulled the generator fuse and locked it in his own locker. No power, no electric locks: Brandt stays in cell 4. Fire panel still runs on battery."' },
+  file_cellnote: { kind: 'file_cellnote', name: 'GUARD\'S NOTE', category: 'file', stack: 1, icon: ICONS.file, desc: '"The bars on 4 are bent OUTWARD. Dr. Okafor came up to look at him. Her keycard is on the floor by the cell. God help her."' },
+  file_okafor: { kind: 'file_okafor', name: 'DR. OKAFOR\'S NOTES', category: 'file', stack: 1, icon: ICONS.file, desc: '"HC-7 is not a fungicide. It grows into the motor cortex. Hollis Brandt\'s arm is all growth now. If I don\'t make it: the storm culvert behind the north hatch runs to the rail yard."' },
+  radio_notes: { kind: 'radio_notes', name: 'RADIO NOTES', category: 'file', stack: 1, icon: ICONS.file, desc: 'Your own scrawl: "Guard seals the creek at first light. Pickup at the Millrace rail yard, 5 A.M. Flood hatch override: 1-9-3-7."' },
   ink_ribbon: { kind: 'ink_ribbon', name: 'INK RIBBON', category: 'save', stack: 9, icon: ICONS.ribbon, desc: 'Required to record progress at a typewriter.' },
   file_report: { kind: 'file_report', name: 'R.P.D. SITUATION REPORT', category: 'file', stack: 1, icon: ICONS.file, desc: 'Dated four days ago: "The dead do not stay down. We are out of body bags."' },
   file_memo: { kind: 'file_memo', name: 'OPERATIONS MEMO', category: 'file', stack: 1, icon: ICONS.file, desc: '"Three medallions open the passage beneath the hall. One has gone missing from the evidence locker."' },
@@ -94,8 +108,8 @@ export const ITEMS = {
 
 export const WEAPONS = {
   knife: { id: 'knife', name: 'COMBAT KNIFE', ammo: null, clip: Infinity, damage: 12, range: 0.95, rate: 0.42, spread: 0, pellets: 1, kick: 0.15, sound: 'knife', kind: 'melee' },
-  handgun: { id: 'handgun', name: 'BROWNING HP', ammo: ['handgun', 'handgun_enh'], clip: 8, damage: 15, range: 14, rate: 0.32, spread: 0.02, pellets: 1, kick: 1, sound: 'handgun', kind: 'gun' },
-  shotgun: { id: 'shotgun', name: 'REMINGTON M1100', ammo: ['shotgun'], clip: 7, damage: 13, range: 7.5, rate: 0.95, spread: 0.13, pellets: 6, kick: 2.4, sound: 'shotgun', kind: 'gun' },
+  handgun: { id: 'handgun', name: 'SERVICE PISTOL', ammo: ['handgun', 'handgun_enh'], clip: 8, damage: 15, range: 14, rate: 0.32, spread: 0.02, pellets: 1, kick: 1, sound: 'handgun', kind: 'gun' },
+  shotgun: { id: 'shotgun', name: 'PUMP SHOTGUN', ammo: ['shotgun'], clip: 7, damage: 13, range: 7.5, rate: 0.95, spread: 0.13, pellets: 6, kick: 2.4, sound: 'shotgun', kind: 'gun' },
   magnum: { id: 'magnum', name: '.44 MAGNUM', ammo: ['magnum'], clip: 6, damage: 65, range: 18, rate: 1.05, spread: 0.012, pellets: 1, kick: 3.2, sound: 'magnum', kind: 'gun', pierce: 2 },
   bowgun: { id: 'bowgun', name: 'BOWGUN', ammo: ['bolt'], clip: 10, damage: 30, range: 16, rate: 0.85, spread: 0.01, pellets: 1, kick: 0.8, sound: 'knife', kind: 'gun', silent: true },
   sparkshot: { id: 'sparkshot', name: 'SPARK SHOT', ammo: ['spark'], clip: 8, damage: 22, range: 9, rate: 0.9, spread: 0.02, pellets: 1, kick: 1.4, sound: 'handgun', kind: 'gun', stun: 1.4 },
