@@ -786,7 +786,11 @@ export class Enemy {
   stopFeeding() {
     this.feedingPlayer = false;
     this.feedingOn = null;
-    if (this.model) {
+    /* Only the humanoid dead kneel to feed. kill() calls this for every enemy
+       type, and a dog's model has no rig/head/arms: resetting the pose threw,
+       which aborted kill() half-way and left the dog neither alive nor dead. */
+    const m = this.model;
+    if (m?.rig && m.head && m.armL && m.armR) {
       this.model.rig.rotation.x = 0.22;
       this.model.rig.rotation.z = 0;
       this.model.rig.position.y = 0;
