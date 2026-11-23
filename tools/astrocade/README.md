@@ -41,28 +41,30 @@ fight through the Hollow Creek County Sheriff's Office to make a 5 A.M. train.
 
 - `index.html`: the game's DOM (screen, HUD, menus, dialogue, keypad) inside a 360×640
   `#frame`, with all CSS inline. The frame is scaled to the 720×1280 iframe.
-- `game.js`: `run(mode)` → `src/astrocade/entry.js`.
-- `src/astrocade/`: the platform layer.
-  - `entry.js`: boot, mode switching, CDN sounds.
-  - `shell.js`: portrait frame, objective strip, tap-to-continue, edit mode.
-  - `touchpad.js`: the controller, which sends the same key events as the keyboard.
-  - `storage.js`: saves through `lib.saveUserGameState`.
-- `src/platform.js`: haptics (`lib.haptics.play`) and the leaderboard post.
-- `src/boot.js`, `src/game.js`: the boot sequence and the game orchestrator (rooms, doors, combat, saves).
-- `src/systems/`:
-  - `prologue.js`, `chapter.js`, `cinematic.js`: the story director and cutscenes.
-  - `inventory.js`, `items.js`: items, combining, the item box.
-  - `saveSystem.js`, `scenarioState.js`: saves and story flags.
-  - `ally.js`: Wes as a companion who covers you.
-- `src/world/`:
-  - `cameraZones.js`, `prologueRooms.js`: room data (walls, doors, items, enemies, camera angles).
-  - `zoneBuilder.js`: builds the rooms in three.js.
-  - `doorScene.js`: the door transition.
-  - `textures.js`: procedural PS1 textures.
-- `src/entities/`:
-  - `playerController.js`: tank controls and weapons.
-  - `enemyAI.js`: zombies, dogs, the Sheriff.
-  - `models.js`: low-poly rigs.
-- `src/renderer.js`: low-resolution PS1 rendering with vertex snapping.
-- `src/core/`: input, audio (synthesized sound plus a few generated samples), utilities.
+- `game.js`: `run(mode)` → `startHollowCreek(mode)`.
+- `src/hollow-creek.js`: the whole game as one ES module, generated from the source tree. Each
+  `// src/…` comment marks where a source file begins:
+  - `src/astrocade/`: the platform layer.
+    - `entry.js`: boot, mode switching, CDN sounds.
+    - `shell.js`: portrait frame, objective strip, tap-to-continue, edit mode.
+    - `touchpad.js`: the controller, which sends the same key events as the keyboard.
+    - `storage.js`: saves through `lib.saveUserGameState`.
+  - `src/platform.js`: haptics (`lib.haptics.play`) and the leaderboard post.
+  - `src/boot.js`, `src/game.js`: the boot sequence and the game orchestrator (rooms, doors, combat, saves).
+  - `src/systems/`:
+    - `prologue.js`, `chapter.js`, `cinematic.js`: the story director and cutscenes.
+    - `inventory.js`, `items.js`: items and the item box.
+    - `saveSystem.js`: saves.
+    - `ally.js`: Wes as a companion.
+  - `src/world/`:
+    - `cameraZones.js`, `prologueRooms.js`: room data.
+    - `zoneBuilder.js`: builds the rooms in three.js.
+    - `doorScene.js`: the door transition.
+    - `textures.js`: procedural PS1 textures.
+  - `src/entities/`:
+    - `playerController.js`: tank controls and weapons.
+    - `enemyAI.js`: zombies, dogs, the Sheriff.
+    - `models.js`: low-poly rigs.
+  - `src/renderer.js`: low-resolution PS1 rendering with vertex snapping.
+  - `src/core/`: input, audio (synthesized sound plus the generated samples), utilities.
 - `vendor/three.module.js`: three.js r160.

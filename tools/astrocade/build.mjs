@@ -3,6 +3,10 @@
 // multi-file game.
 //
 //   node tools/astrocade/build.mjs [outDir]      (default: dist/astrocade)
+//   ESBUILD=…/node_modules/esbuild node tools/astrocade/build.mjs --bundle
+//     --bundle: the game's modules as ONE readable ES module,
+//     src/hollow-creek.js (module boundaries kept as `// src/…` comments),
+//     beside vendor/three.module.js: seven files to upload instead of forty.
 //
 // Astrocade loads index.html in a sandboxed 720×1280 iframe and calls
 // window.run(mode) from game.js, bundling game.js and its imports when the
@@ -21,10 +25,11 @@
 // ============================================================
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const OUT = path.resolve(ROOT, process.argv[2] || 'dist/astrocade');
+const BUNDLE = process.argv.includes('--bundle');
+const OUT = path.resolve(ROOT, process.argv.slice(2).find((a) => !a.startsWith('--')) || 'dist/astrocade');
 const ENTRY = 'src/astrocade/entry.js';
 const THREE = 'vendor/three.module.js';
 
@@ -56,7 +61,27 @@ while (queue.length) {
 const modules = [...seen].sort();
 
 fs.rmSync(OUT, { recursive: true, force: true });
-for (const rel of modules) {
+let entryImport = './src/astrocade/entry.js';
+if (BUNDLE) {
+  const esbuildPath = process.env.ESBUILD;
+  if (!esbuildPath) throw new Error('--bundle needs ESBUILD=<path to node_modules/esbuild>');
+  const esbuild = await import(pathToFileURL(path.join(esbuildPath, 'lib/main.js')).href);
+  const res = await (esbuild.default || esbuild).build({
+    entryPoints: [path.join(ROOT, ENTRY)],
+    bundle: true, format: 'esm', target: 'es2020', minify: false, write: false,
+    external: ['three'], legalComments: 'none', logLevel: 'warning',
+  });
+  let code = res.outputFiles[0].text.replace(/from\s+["']three["']/g, `from '../${THREE}'`);
+  code = `// ============================================================
+// hollow-creek.js — the whole game as one module, generated from the source
+// tree by tools/astrocade/build.mjs --bundle. Each \`// src/…\` comment marks
+// where a source file begins. The entry is startHollowCreek(mode).
+// ============================================================
+` + code;
+  write('src/hollow-creek.js', code);
+  entryImport = './src/hollow-creek.js';
+}
+for (const rel of BUNDLE ? [] : modules) {
   // the bare 'three' specifier becomes a relative path to the vendored copy
   const toThree = path.posix.relative(path.posix.dirname(rel), THREE);
   const src = read(rel).replace(/from\s+['"]three['"]/g, `from '${toThree.startsWith('.') ? toThree : './' + toThree}'`);
@@ -98,7 +123,7 @@ write('game.js', `// ===========================================================
 // The host calls window.run(mode); 'play' boots the game, 'edit' shows the
 // title screen with nothing startable.
 // ============================================================
-import { startHollowCreek } from './src/astrocade/entry.js';
+import { startHollowCreek } from '${entryImport}';
 
 function run(mode) {
   startHollowCreek(mode);
@@ -114,5 +139,6 @@ write('asset_map.json', fs.existsSync(assetMapFile) ? fs.readFileSync(assetMapFi
 write('README.md', read('tools/astrocade/README.md'));
 
 const size = (p) => fs.statSync(path.join(OUT, p)).size;
-const total = [...modules, THREE, 'index.html', 'game.js'].reduce((n, p) => n + size(p), 0);
-console.log(`Astrocade build → ${path.relative(ROOT, OUT)}: ${modules.length} modules + three.js, ${(total / 1024).toFixed(0)} KB`);
+const files = [...(BUNDLE ? ['src/hollow-creek.js'] : modules), THREE, 'index.html', 'game.js'];
+const total = files.reduce((n, p) => n + size(p), 0);
+console.log(`Astrocade build → ${path.relative(ROOT, OUT)}: ${BUNDLE ? 'one game module (from ' + modules.length + ')' : modules.length + ' modules'} + three.js, ${(total / 1024).toFixed(0)} KB`);

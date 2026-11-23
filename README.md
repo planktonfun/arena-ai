@@ -35,7 +35,8 @@ the title art and its few sounds are original assets on the Astrocade CDN
 (`tools/astrocade/asset_map.json`); everything else uses the synthesized sounds.
 
 ```bash
-node tools/astrocade/build.mjs                       # → dist/astrocade (the files Astrocade gets)
+node tools/astrocade/build.mjs                       # → dist/astrocade, one file per module
+ESBUILD=<path>/node_modules/esbuild node tools/astrocade/build.mjs --bundle   # what was uploaded: 7 files
 ESBUILD=<path>/node_modules/esbuild node tools/astrocade/harness.mjs
 node test/astrocade.mjs                              # touch controls in a sandboxed 720×1280 iframe
 node test/fullgame.mjs --astro                       # the whole story in that iframe
