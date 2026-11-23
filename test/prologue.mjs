@@ -161,7 +161,10 @@ await page.waitForTimeout(14000);
 await shot('07b-wes-shooting');
 const fight = await page.evaluate(() => ({ jump: window.__maxJump, wes: window.game.prologue.wesShots }));
 console.log('FIGHT', fight);
-assert.ok(fight.jump < 0.5, `no zombie teleports (largest single-frame move ${fight.jump.toFixed(2)} m)`);
+// A teleport was 6+ m in one frame (the NaN table) and the old instant shove
+// was 1.25-1.9 m. The shove now slides over 0.24 s with an ease-out, so its
+// first frame can cover ~0.6-0.8 m when the frame rate is low (dt capped 0.05).
+assert.ok(fight.jump < 1.0, `no zombie teleports (largest single-frame move ${fight.jump.toFixed(2)} m)`);
 assert.ok(fight.wes > 0, 'Wes fires at the zombies');
 
 /* ---- 3. clear the wave (kill on spawn) ---- */
