@@ -64,10 +64,11 @@ const visibleMeshes = () => page.evaluate(() => {
 
 await page.goto('http://localhost:5174/', { waitUntil: 'load' });
 await page.waitForTimeout(1800);
-assert.ok(await page.$('#title button[data-act="prologue"]'), 'title has a PROLOGUE button');
+assert.ok(await page.$('#title button[data-act="new"]'), 'title has NEW GAME');
+assert.equal(await page.$('#title button[data-act="prologue"]'), null, 'the story is NEW GAME; no separate prologue entry');
 
-/* ---- 0. a station run first: its survivor must not linger in the prologue ---- */
-await page.evaluate(async () => { const g = window.game; await g.ui.beginRun(g, 'claire', 'a', 'standard'); });
+/* ---- 0. an earlier run first: its player model must not linger in the next one ---- */
+await page.evaluate(() => window.game.chapter.debugStart('main_hall'));
 await page.waitForTimeout(800);
 await page.evaluate(() => window.game.toTitle());
 
@@ -75,11 +76,13 @@ await page.evaluate(() => window.game.toTitle());
 await page.evaluate(() => { window.game.prologue.begin(); });
 await waitFor(() => window.game.cine.active, 8000, 'arrivals start');
 const leftovers = await page.evaluate(() => {
-  let n = 0;
-  window.game.scene.traverse((o) => { if (o.isMesh && o.material?.color?.getHex() === 0x9e3630) n++; });
-  return n;
+  // humanoid rigs hanging off the scene that are neither the player nor an enemy
+  const g = window.game;
+  const enemyRoots = new Set(g.enemies.map((e) => e.model.root));
+  return g.scene.children.filter((o) => o !== g.player.mesh && !enemyRoots.has(o)
+    && o.type === 'Group' && o.children[0]?.type === 'Group' && o.children[0].children.length > 14).length;
 });
-assert.equal(leftovers, 0, 'no previous survivor left in the scene');
+assert.equal(leftovers, 0, 'no previous player model left in the scene');
 
 // cutscene lines use the typewriter dialogue box and wait for E / Enter
 await waitFor(() => window.game.ui.dialogueOpen, 20000, 'first cutscene line');
