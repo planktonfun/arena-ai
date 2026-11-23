@@ -5,6 +5,7 @@ import { itemDef, AMMO_KIND } from '../systems/items.js';
 import { CHARACTERS, SCENARIOS } from '../systems/scenarioState.js';
 import { SaveSystem, fmtPlay, DIFFICULTIES } from '../systems/saveSystem.js';
 import { DoorScene } from '../world/doorScene.js';
+import { walkthroughHtml } from './walkthrough.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -357,6 +358,10 @@ export class UI {
     if (this.dialogueOpen) this.closeModal(null);
     // 'death-card' pins the box to the bottom centre and makes it translucent
     this.el.modal.classList.toggle('death-card', !!opts.deathCard);
+    // an optional panel style (the scrolling walkthrough)
+    if (this._modalClass) this.el.modal.classList.remove(this._modalClass);
+    this._modalClass = opts.className || null;
+    if (this._modalClass) this.el.modal.classList.add(this._modalClass);
     // if a modal was already awaiting an answer, resolve it as cancelled first,
     // otherwise its promise dangles forever and its resolver is overwritten
     if (this._modalResolve) {
@@ -428,9 +433,27 @@ export class UI {
     this.modalOpen = false;
     this.el.modal.classList.add('hidden');
     this.el.modal.classList.remove('death-card');
+    if (this._modalClass) { this.el.modal.classList.remove(this._modalClass); this._modalClass = null; }
     const r = this._modalResolve;
     this._modalResolve = null;
     r && r(value);
+  }
+
+  /* ---------------- walkthrough ----------------
+     The whole route in one scrolling panel, the player's next step on top.
+     Opened from the title menu and the pause menu. */
+  showWalkthrough(game) {
+    const p = this.modal('WALKTHROUGH', walkthroughHtml(game), [{ label: 'CLOSE', value: 'ok' }], { className: 'walkthrough' });
+    this.el.modalBody.scrollTop = 0;
+    return p;
+  }
+
+  /** arrow keys scroll a long panel (the walkthrough); true if it scrolled */
+  scrollModal(dir) {
+    const b = this.el.modalBody;
+    if (!this.modalOpen || this.dialogueOpen || b.scrollHeight <= b.clientHeight + 2) return false;
+    b.scrollTop += dir * 56;
+    return true;
   }
 
   /* ---------------- title ---------------- */
@@ -709,21 +732,20 @@ export class UI {
         <b style="color:#d8d0bd">CONTROLS</b><br>
         <span style="color:#8d8779">↑/W walk · ↓/S back · ←→/AD pivot · SHIFT jog/run<br>
         Q quick-turn 180° · SPACE dodge · R aim (hold) · F fire<br>
-        E interact · I inventory · ESC pause · \` sandbox</span><br><br>
-        <b style="color:#d8d0bd">THE LICKER</b><br>
-        <span style="color:#8d8779">It is blind. It hunts noise only. Walk slowly and it will not
-        find you. Run, and it will.</span><br><br>
-        <b style="color:#d8d0bd">ZAPPING</b><br>
-        <span style="color:#8d8779">Finish a route to unlock the other. Doors you open,
-        switches you throw and containers you empty carry over.</span>
+        E interact · I inventory · ESC pause</span><br><br>
+        <b style="color:#d8d0bd">LOST?</b><br>
+        <span style="color:#8d8779">The line in the top-right corner always names the next step,
+        and WALKTHROUGH (title or pause menu) has the whole route and every code.
+        When Nora walks behind a wall, her blue outline and arrow show where she is facing.</span><br><br>
+        <b style="color:#d8d0bd">SAVING</b><br>
+        <span style="color:#8d8779">Typewriters save for free. Died? RETRY ROOM keeps everything
+        you were carrying.</span>
       </div>`, [
       { label: 'TOGGLE MUTE', value: 'mute' },
-      { label: 'RIBBONS: ' + (game.infiniteRibbons ? '∞' : 'LIMITED'), value: 'ribbons' },
       { label: 'LOW-RES: ' + (game.renderer.resScale < 0.5 ? 'ON' : 'OFF'), value: 'res' },
       { label: 'CLOSE', value: null },
     ]);
     if (c === 'mute') { const m = game.audio.toggleMute(); this.toast(m ? 'MUTED' : 'UNMUTED'); this.showOptions(game); }
-    if (c === 'ribbons') { game.infiniteRibbons = !game.infiniteRibbons; this.showOptions(game); }
     if (c === 'res') { game.renderer.setResolutionScale(game.renderer.resScale < 0.5 ? 0.85 : 0.15); this.showOptions(game); }
   }
 

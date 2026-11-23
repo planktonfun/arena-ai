@@ -350,6 +350,8 @@ export class ZoneInstance {
 
   /** the dark recess the player walks into, sitting inside the wall thickness */
   _buildDoorway(p, o, { alongX, thick, matName }) {
+    // an open archway (an alcove mouth) is just a gap: no dark recess in it
+    if (o.open) return;
     const oh = o.height || 2.6;
     const ow = o.width || 1.6;
     // a shadowed box the thickness of the wall, so you see INTO the doorway
@@ -1452,17 +1454,25 @@ export class ZoneInstance {
     lever.position.set(0, 1.5, 0.14);
     lever.rotation.x = -0.5;
     g.add(lever);
-    const lampMat = this.renderer.glow({ color: 0x551010 });
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 5), lampMat);
-    lamp.position.set(0, 2.15, 0.12);
+    // a bright red lamp and a red wash on the wall: the panel should read
+    // from across the room, not only when you are standing on top of it
+    const lampMat = this.renderer.glow({ color: 0xff2414 });
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), lampMat);
+    lamp.position.set(0, 2.15, 0.14);
     g.add(lamp);
     this._disposables.push(lamp.geometry, lampMat);
     g.position.set(p.x, 0, p.z);
+    g.rotation.y = p.yaw || 0;
     this.group.add(g);
+    if (p.label) {
+      this.pNeonSign({ x: p.x, y: 2.75, z: p.z + 0.1, w: 1.5, text: p.label, color: '#ff4a3a', bg: '#1a0806', font: 30, light: false });
+    }
+    this.addPointLight(0xff3424, 2.4, 6.5, p.x, 2.4, p.z + 0.7);
 
     this.interactables = this.interactables || [];
     this.interactables.push({
-      type: 'switch', id: p.id || 'vault_switch', x: p.x, z: p.z, radius: 1.3,
+      // the reach point sits in front of the panel, not inside the wall
+      type: 'switch', id: p.id || 'vault_switch', x: p.ax ?? p.x, z: p.az ?? (p.z + 0.8), radius: p.radius || 1.7,
       label: p.label || 'VAULT RELEASE', flag: p.flag || 'vault_open',
       also: p.alsoFlags || [], doneText: p.doneText || null, lamp, lampMat,
     });
@@ -1486,6 +1496,7 @@ export class ZoneInstance {
     g.add(bezel);
     this._disposables.push(screen.geometry, screenMat);
     g.position.set(p.x, p.y || 0, p.z);
+    g.rotation.y = p.yaw || 0;
     this.group.add(g);
     this.terminals = this.terminals || [];
     this.terminals.push({ x: p.x, z: p.z, screenMat, mesh: g });

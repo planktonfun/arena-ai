@@ -161,6 +161,11 @@ export class Game {
           return true;
         }
       }
+      if ((action === 'up' || action === 'down') && this.ui.scrollModal(action === 'up' ? -1 : 1)) {
+        ev?.preventDefault?.();
+        this.input.pressed.clear();
+        return true;
+      }
       if (action === 'cancel' || action === 'interact' || action === 'confirm' || action === 'pause') {
         ev?.preventDefault?.();
         this.ui.cancelModal();
@@ -1111,6 +1116,9 @@ export class Game {
     const stalkers = this.followPlayerThroughDoor(this.state.roomId, door.to.room, door.to.spawn, door);
     await this.ui.doorTransition({ label: door.label || targetName, ms: 1500 });
     await this.loadRoom(door.to.room, door.to.spawn);
+    // a direction held through the door must not walk you straight back
+    // through it: ignore held keys until they are released and pressed again
+    this.input.latchHeld();
     await new Promise((r) => setTimeout(r, 120));
     this.ui.hideDoor();
     await this.ui.fadeIn(280);
@@ -2431,16 +2439,27 @@ export class Game {
     if (!this.paused) return;
     this.audio.stopAmbience();
     this.audio.stopRpdAmbience();
-    this.ui.modal('PAUSED', 'The station waits.<br><span style="color:#6f6a5e">Press ESC to resume. Sandbox: `</span>', [
+    this._pauseMenu();
+  }
+
+  async _pauseMenu() {
+    const next = this.chapter?.active || this.prologue?.active ? (this.objective || '') : '';
+    const v = await this.ui.modal('PAUSED', `Hollow Creek holds its breath.${next ? `<br><span style="color:#c9b98a">${next}</span>` : ''}
+      <br><span style="color:#6f6a5e">Press ESC to resume. Lost? Open the WALKTHROUGH.</span>`, [
       { label: 'RESUME', value: 'resume' },
+      { label: 'WALKTHROUGH', value: 'walkthrough' },
       { label: 'TITLE', value: 'title' },
-    ]).then((v) => {
-      this.paused = false;
-      const room = this.rooms[this.state.roomId];
-      this.audio.startAmbience(room?.ambience || 'hall');
-      this.audio.rpdAmbience(room?.ambience || 'hall');
-      if (v === 'title') this.toTitle();
-    });
+    ]);
+    // the walkthrough opens over the pause menu and comes back to it
+    if (v === 'walkthrough') {
+      await this.ui.showWalkthrough(this);
+      if (this.paused && this.running) return this._pauseMenu();
+    }
+    this.paused = false;
+    const room = this.rooms[this.state.roomId];
+    this.audio.startAmbience(room?.ambience || 'hall');
+    this.audio.rpdAmbience(room?.ambience || 'hall');
+    if (v === 'title') this.toTitle();
   }
 
   /* ---------------- debug helpers ---------------- */
@@ -2463,7 +2482,8 @@ export class Game {
       const b = e.target.closest('button[data-act]');
       if (!b || b.disabled || this.ui._startingSurvivor) return;
       await this.audio.init();
-      this.audio.uiSelect();
+      if (b.dataset.act === 'new') this.audio.newGameSting();
+      else this.audio.uiSelect();
       this.onTitleAction(b.dataset.act);
     });
   }
@@ -2472,6 +2492,7 @@ export class Game {
     if (act === 'new') this.prologue.begin();
     else if (act === 'load') this.ui.showLoadMenu(this);
     else if (act === 'options') this.ui.showOptions(this);
+    else if (act === 'walkthrough') this.ui.showWalkthrough(this);
     else if (act === 'wipe') this.ui.confirmWipeSaves(this);
   }
 }

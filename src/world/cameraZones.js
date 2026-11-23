@@ -289,7 +289,8 @@ export const ROOMS = {
     hemi: { sky: 0xd8c8ae, ground: 0x584c3e, intensity: 2.4 },
     sun: { color: 0xffe0b0, intensity: 2.0, pos: [0, 16, 6] },
     spawn: { x: 0, z: 9.0, yaw: Math.PI },
-    walk: [[-11, -14, 11, 14, 'stone'], [-11, 14, 11, 16.5, 'stone']],
+    // the two areas overlap: touching edges leave an invisible wall at the seam
+    walk: [[-11, -14, 11, 14.6, 'stone'], [-11, 13.4, 11, 16.5, 'stone']],
     /* ---- SIX shots, not three ----
        The old set had a fatal flaw at the south end: `mh_s` was AT z=15.6,
        inside the entrance strip it was meant to cover, looking north. Everything
@@ -357,7 +358,7 @@ export const ROOMS = {
       { type: 'blood', x: 4.2, z: 5.0, rot: 1.1 },
       { type: 'blood', x: -5.6, z: -6.0, rot: 2.3 },
       { type: 'debris', x: 6.0, z: -8.0 },
-      { type: 'crate', x: -10.0, z: 12.0 },
+      { type: 'crate', x: 10.2, z: 12.6 },
       // doors
       { type: 'door', id: 'to_checkpoint', x: 0, z: 15.4, yaw: Math.PI, mat: 'wood', label: 'FRONT DESK', to: { room: 'checkpoint', spawn: 'from_hall' } },
       { type: 'door', id: 'to_west', x: -11.4, z: 6.0, yaw: -Math.PI / 2, mat: 'wood', label: 'WEST HALL', to: { room: 'west_corridor', spawn: 'from_hall' } },
@@ -401,7 +402,11 @@ export const ROOMS = {
       { type: 'floor', x: 0, z: 0, w: 18.4, d: 5.4, mat: 'tile' },
       { type: 'floor', x: 0, z: 4.6, w: 6.4, d: 4.6, mat: 'tile' },
       { type: 'wall', x: 0, z: -3.1, w: 19, h: 4.6, d: 1.0, mat: 'panel' },
-      { type: 'wall', x: 0, z: 3.1, w: 19, h: 4.6, d: 1.0, mat: 'panel' },
+      // the alcove to the photo lab is an open archway in the south wall
+      { type: 'wall', x: 0, z: 3.1, w: 19, h: 4.6, d: 1.0, mat: 'panel', openings: [{ at: 0, width: 6.2, height: 4.6, open: true }] },
+      { type: 'wall', x: -3.4, z: 5.1, w: 0.4, h: 4.6, d: 3.6, mat: 'panel' },
+      { type: 'wall', x: 3.4, z: 5.1, w: 0.4, h: 4.6, d: 3.6, mat: 'panel' },
+      { type: 'wall', x: 0, z: 7.4, w: 7.2, h: 4.6, d: 0.6, mat: 'panel' },
       { type: 'wall', x: -9.6, z: 0, w: 1.0, h: 4.6, d: 6.5, mat: 'panel' },
       { type: 'wall', x: 9.6, z: 0, w: 1.0, h: 4.6, d: 6.5, mat: 'panel' },
       { type: 'wall', x: -3.6, z: 7.1, w: 1.2, h: 4.6, d: 1.0, mat: 'panel' },
@@ -448,7 +453,7 @@ export const ROOMS = {
     hemi: { sky: 0xccbcc0, ground: 0x4c4448, intensity: 2.1 },
     sun: { color: 0xe8d0c8, intensity: 1.4, pos: [2, 10, 2] },
     spawn: { x: -8.0, z: 0.0, yaw: Math.PI / 2 },
-    walk: [[-9.0, -2.4, 9.0, 2.4, 'tile'], [5.0, 2.4, 9.0, 7.0, 'tile']],
+    walk: [[-9.0, -2.4, 9.0, 2.4, 'tile'], [5.0, 1.6, 9.0, 7.0, 'tile']],
     cameras: [
       { id: 'ec_w', region: { x1: -9, z1: -2.4, x2: -2, z2: 7 }, pos: [2.8, 3.8, 1], look: [-5.5, 1.05, 2.3], fov: 62 },
       { id: 'ec_m', region: { x1: -2, z1: -2.4, x2: 4, z2: 7 }, pos: [-6.4, 3.8, -0.15], look: [1, 1.05, 2.3], fov: 62 },
@@ -458,11 +463,14 @@ export const ROOMS = {
       { type: 'floor', x: 0, z: 0, w: 18.4, d: 5.4, mat: 'tile' },
       { type: 'floor', x: 7.0, z: 4.6, w: 4.4, d: 4.6, mat: 'tile' },
       { type: 'wall', x: 0, z: -3.1, w: 19, h: 4.8, d: 1.0, mat: 'panel' },
-      { type: 'wall', x: 0, z: 3.1, w: 19, h: 4.8, d: 1.0, mat: 'panel' },
+      // the alcove to the detective bureau is an open archway in the south wall
+      { type: 'wall', x: 0, z: 3.1, w: 19, h: 4.8, d: 1.0, mat: 'panel', openings: [{ at: 7.0, width: 4.0, height: 4.8, open: true }] },
       { type: 'wall', x: -9.6, z: 0, w: 1.0, h: 4.8, d: 6.5, mat: 'panel' },
       { type: 'wall', x: 9.6, z: 0, w: 1.0, h: 4.8, d: 6.5, mat: 'panel' },
       { type: 'wall', x: 4.4, z: 7.1, w: 1.2, h: 4.8, d: 1.0, mat: 'panel' },
+      { type: 'wall', x: 4.6, z: 5.1, w: 0.4, h: 4.8, d: 3.6, mat: 'panel' },
       { type: 'wall', x: 9.6, z: 5.0, w: 1.0, h: 4.8, d: 3.0, mat: 'panel' },
+      { type: 'wall', x: 7.0, z: 7.4, w: 5.2, h: 4.8, d: 0.6, mat: 'panel' },
       { type: 'ceiling', x: 0, z: 0, w: 19, d: 6.5, y: 4.5 },
       { type: 'lamp', x: -4.0, z: 0, indoor: true },
       { type: 'lamp', x: 2.0, z: 0, indoor: true, broken: true },
@@ -485,7 +493,7 @@ export const ROOMS = {
         contents: [{ kind: 'records_key', qty: 1 }] },
       { type: 'door', id: 'to_hall', x: -8.9, z: 0.0, yaw: -Math.PI / 2, mat: 'wood', label: 'MAIN LOBBY', to: { room: 'main_hall', spawn: 'from_east' } },
       { type: 'door', id: 'to_stars', x: 7.0, z: 6.9, yaw: Math.PI, mat: 'wood', label: 'DETECTIVE BUREAU', to: { room: 'stars_office', spawn: 'from_east' } },
-      { type: 'door', id: 'to_jail', x: 8.9, z: 2.4, yaw: Math.PI / 2, mat: 'metal', label: 'HOLDING CELLS — B1', to: { room: 'jail', spawn: 'from_east' }, lock: { flag: 'power_on' } },
+      { type: 'door', id: 'to_jail', x: 8.9, z: 1.2, yaw: Math.PI / 2, mat: 'metal', label: 'HOLDING CELLS — B1', to: { room: 'jail', spawn: 'from_east' }, lock: { flag: 'power_on' } },
     ],
     /* Everything of value in this corridor is now IN something.
        These three used to spawn as glowing octahedrons at (-8, 1.6), (8, 5.8)
@@ -579,11 +587,11 @@ export const ROOMS = {
       { type: 'wall', x: -2.0, z: 5.6, w: 9.2, h: 4.8, d: 1.0, mat: 'panel' },
       { type: 'ceiling', x: 0, z: 0, w: 14, d: 12, y: 4.6 },
       { type: 'vault', x: -4.6, z: -5.2, id: 'vault' },
-      { type: 'vaultSwitch', x: 4.8, z: -5.4, id: 'fire_panel', label: 'FIRE PANEL', flag: 'vault_open', alsoFlags: ['stairs_open'],
+      { type: 'vaultSwitch', x: 2.4, z: -5.0, id: 'fire_panel', label: 'FIRE PANEL', flag: 'vault_open', alsoFlags: ['stairs_open'],
         doneText: 'Fire doors released. The basement stairs off the lobby are open, and so is the armory cage.' },
       { type: 'hotspot', action: 'radio', id: 'dispatch_radio', x: -1.0, z: 0.55, radius: 1.3, label: 'DISPATCH RADIO' },
       { type: 'desk', x: -1.0, z: 1.8, w: 3.0, d: 1.4, yaw: 0 },
-      { type: 'terminal', x: -1.0, z: 1.8, y: 0.95 },
+      { type: 'terminal', x: -1.0, z: 1.8, y: 0.95, yaw: Math.PI },
       { type: 'lamp', x: -3.0, z: 3.0, indoor: true },
       { type: 'lamp', x: 3.2, z: -2.0, indoor: true, broken: true },
       { type: 'lamp', x: 2.0, z: 4.0, indoor: true },
@@ -640,7 +648,7 @@ export const ROOMS = {
       { type: 'bookshelf', x: 5.4, z: -3.0, w: 1.0, d: 7.0 },
       { type: 'bookshelf', x: -5.4, z: 4.6, w: 1.0, d: 4.0 },
       { type: 'bookshelf', x: 5.4, z: 4.6, w: 1.0, d: 4.0 },
-      { type: 'readingTable', x: 0, z: 4.2, w: 3.4, d: 1.8 },
+      { type: 'readingTable', x: 0, z: 2.9, w: 3.4, d: 1.8 },
       { type: 'lamp', x: -8.0, z: -5.0, indoor: true },
       { type: 'lamp', x: 8.0, z: -5.0, indoor: true },
       { type: 'lamp', x: 0, z: 4.2, indoor: true, warm: true },
@@ -653,7 +661,7 @@ export const ROOMS = {
     ],
     items: [
       { kind: 'dispatch_key', x: 0.0, z: -6.4, y: 1.0 },
-      { kind: 'file_roster', x: 0.0, z: 4.2, y: 0.95 },
+      { kind: 'file_roster', x: 0.0, z: 2.9, y: 0.95 },
       { kind: 'blue_herb', x: -8.4, z: 6.2, y: 0.95 },
       { kind: 'file_kessler', x: 6.6, z: 4.6, y: 1.1 },
     ],
@@ -732,7 +740,7 @@ export const ROOMS = {
     hemi: { sky: 0xa0b2c0, ground: 0x3c464c, intensity: 1.9 },
     sun: { color: 0xa8c0d4, intensity: 1.0, pos: [0, 9, 0] },
     spawn: { x: 0.0, z: 8.4, yaw: Math.PI },
-    walk: [[-4.4, -9.0, 4.4, 9.0, 'tile'], [-8.0, -9.0, -4.4, -5.0, 'tile']],
+    walk: [[-4.4, -9.0, 4.4, 9.0, 'tile'], [-8.0, -9.0, -3.8, -5.0, 'tile']],
     cameras: [
       { id: 'jl_s', region: { x1: -9, z1: 2, x2: 4.4, z2: 10 }, pos: [-2.8, 3.8, -2.6], look: [-2.0, 1.0, 6], fov: 78 },
       { id: 'jl_m', region: { x1: -9, z1: -3, x2: 4.4, z2: 2 }, pos: [-1.65, 3.8, 7.4], look: [-2.0, 1.0, -0.5], fov: 78 },
@@ -749,7 +757,6 @@ export const ROOMS = {
       { type: 'wall', x: -8.4, z: -4.6, w: 4.4, h: 4.2, d: 1.0, mat: 'jail' },
       { type: 'ceiling', x: 0, z: 0, w: 10, d: 20, y: 4.0 },
       { type: 'cellRow', x: 4.0, z: -2.0, count: 3, yaw: Math.PI / 2 },
-      { type: 'cellRow', x: -4.0, z: -6.0, count: 2, yaw: -Math.PI / 2 },
       { type: 'lamp', x: 0, z: 6.0, indoor: true },
       { type: 'lamp', x: 0, z: 0.0, indoor: true, broken: true },
       { type: 'lamp', x: 0, z: -7.0, indoor: true },
@@ -924,8 +931,8 @@ const SPAWNS = {
   main_hall: {
     _default: { x: 0, z: 9.0, yaw: Math.PI },
     from_checkpoint: { x: 0, z: 13.4, yaw: Math.PI },
-    from_west: { x: -9.4, z: 6.0, yaw: Math.PI / 2 },
-    from_east: { x: 9.4, z: 6.0, yaw: -Math.PI / 2 },
+    from_west: { x: -9.3, z: 4.4, yaw: Math.PI / 2 },
+    from_east: { x: 9.3, z: 4.4, yaw: -Math.PI / 2 },
     from_parking: { x: -9.4, z: 13.6, yaw: Math.PI },
   },
   west_corridor: {
@@ -939,7 +946,7 @@ const SPAWNS = {
     _default: { x: -8.0, z: 0.0, yaw: Math.PI / 2 },
     from_hall: { x: -7.8, z: 0.0, yaw: Math.PI / 2 },
     from_stars: { x: 7.0, z: 5.6, yaw: 0 },
-    from_jail: { x: 7.8, z: 2.4, yaw: -Math.PI / 2 },
+    from_jail: { x: 7.0, z: 1.0, yaw: -Math.PI / 2 },
   },
   dark_room: {
     _default: { x: 0.0, z: 3.6, yaw: Math.PI },
@@ -954,7 +961,7 @@ const SPAWNS = {
     from_west: { x: 0.0, z: 5.6, yaw: 0 },
   },
   stars_office: {
-    _default: { x: 0.0, z: 4.6, yaw: Math.PI },
+    _default: { x: 0.0, z: 3.4, yaw: Math.PI },
     from_east: { x: -3.4, z: 3.6, yaw: Math.PI },
   },
   jail: {
@@ -964,7 +971,9 @@ const SPAWNS = {
   },
   parking: {
     _default: { x: 6.6, z: 6.6, yaw: Math.PI },
-    from_jail: { x: -4.0, z: 8.2, yaw: Math.PI },
+    // beside the pillar at (-4, 8), not on it: arriving pinned to it with the
+    // camera hidden behind it is how players got stuck at this door
+    from_jail: { x: -2.6, z: 8.6, yaw: Math.PI },
     from_lab: { x: 8.0, z: -4.0, yaw: -Math.PI / 2 },
     from_hall: { x: 0.0, z: 8.4, yaw: Math.PI },
   },

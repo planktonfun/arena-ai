@@ -28,6 +28,7 @@ export class Input {
     this.pressed = new Set();   // edge: this frame
     this.released = new Set();
     this._blocked = false;      // UI takes over (typing etc)
+    this.latched = new Set();   // held through a room change: ignored until released
     this.lastDir = { x: 0, y: 0 };
     target.addEventListener('keydown', (e) => {
       const a = KEYMAP[e.code];
@@ -40,7 +41,7 @@ export class Input {
     });
     target.addEventListener('keyup', (e) => {
       const a = KEYMAP[e.code];
-      if (a) { this.down.delete(a); this.released.add(a); }
+      if (a) { this.down.delete(a); this.released.add(a); this.latched.delete(a); }
     });
     window.addEventListener('blur', () => this.down.clear());
   }
@@ -48,7 +49,9 @@ export class Input {
   /** Optionally intercept keys before gameplay reads them (menus). */
   setKeyHook(fn) { this._uiKeyHook = fn; }
 
-  isDown(a) { return this.down.has(a); }
+  isDown(a) { return this.down.has(a) && !this.latched.has(a); }
+  /** after a door: whatever is held now is ignored until it is let go */
+  latchHeld() { for (const a of this.down) this.latched.add(a); }
   wasPressed(a) { return this.pressed.has(a); }
   /** consume an edge so it only fires once */
   take(a) {
@@ -67,7 +70,7 @@ export class Input {
     this.lastDir = { x: t, y: f };
     return { f, t };
   }
-  clear() { this.down.clear(); this.pressed.clear(); this.released.clear(); }
+  clear() { this.down.clear(); this.pressed.clear(); this.released.clear(); this.latched.clear(); }
 }
 
 /** DOM convenience */

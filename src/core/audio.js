@@ -20,6 +20,8 @@ const SAMPLE_FILES = {
   ])),
   titleMusic: 'sounds/Background Music/intro-reading.mp3',
   survivorIntro: 'sounds/Voice, hurt effects/CORE17 00002.mp3',
+  newGame: 'sounds/Voice, hurt effects/CORE18 00002.mp3',
+  explosion: 'sounds/Rooms effect/ROOM10A.mp3',
   ambientIndoor: 'sounds/Background Music/indoors.mp3',
   ambientHall: 'sounds/Background Music/indoors2.mp3',
 };
@@ -463,7 +465,7 @@ export class AudioEngine {
   hitWall(pan = 0) { if (!this.ready) return; this._burst({ dur: 0.07, freq: 3000, q: 3, gain: 0.18, pan }); }
 
   explosion(pan = 0) {
-    if (!this.ready) return;
+    if (!this.ready || this._playSample('explosion', { bus: 'sfx', pan })) return;
     this._burst({ dur: 1.1, freq: 480, q: 0.5, gain: 0.95, pan, type: 'lowpass', rate: 0.6 });
     this._burst({ dur: 0.9, freq: 160, q: 0.7, gain: 0.8, pan, type: 'lowpass', rate: 0.4 });
     this._tone({ freq: 90, to: 22, dur: 1.2, type: 'sine', gain: 0.7, pan });
@@ -624,6 +626,19 @@ export class AudioEngine {
   }
   uiMove() { if (this.ready && !this._playSample('uiMove', { bus: 'ui' })) this._tone({ freq: 720, dur: 0.045, type: 'square', gain: 0.05, bus: 'ui' }); }
   uiSelect() { if (this.ready && !this._playSample('uiSelect', { bus: 'ui' })) this._tone({ freq: 420, to: 840, dur: 0.09, type: 'square', gain: 0.07, bus: 'ui' }); }
+  /** NEW GAME: the recorded sting (decoded on demand if the click was the
+   *  first gesture), else the ordinary select blip */
+  newGameSting() {
+    if (!this.ready) return;
+    if (this._playSample('newGame', { bus: 'ui', gain: 1.4 })) return;
+    if (!SAMPLE_FILES.newGame) { this.uiSelect(); return; }
+    const asked = performance.now();
+    this._loadSample('newGame').then((buf) => {
+      // only if it is still the moment of the click, not seconds into the prologue
+      if (buf && performance.now() - asked < 2500) this._playSample('newGame', { bus: 'ui', gain: 1.4 });
+      else if (!buf) this.uiSelect();
+    });
+  }
   uiBack() { if (this.ready && !this._playSample('uiBack', { bus: 'ui' })) this._tone({ freq: 400, to: 210, dur: 0.1, type: 'square', gain: 0.06, bus: 'ui' }); }
   uiError() {
     if (!this.ready) return;

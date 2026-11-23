@@ -57,6 +57,8 @@ from the title screen to the end card.
 
 Title → **NEW GAME** starts the prologue; the story continues into the Sheriff's Office
 without a break. **CONTINUE** loads a typewriter save (Main Lobby, Photo Lab, Motor Pool).
+**WALKTHROUGH** (also in the pause menu) shows the whole route, both codes and the boss
+tips, with the player's current next step pinned on top.
 **CLEAR ALL SAVES** wipes save slots behind a confirmation dialog.
 
 **Saves and the preview sandbox.** The in-app preview runs the game inside
@@ -329,24 +331,14 @@ XZ activation region; crossing a region boundary is a hard cut (or a short eased
 ## Tests
 
 ```bash
-node test/cams.mjs        # static camera coverage check (each preset frames its zone)
-node test/systems.mjs     # Playwright functional suite — needs the server on :5174
-node test/smoke.mjs       # boot + walk every room, report console errors
-node test/visibility.mjs  # player stays on screen in every camera region
+node server.js 5174 &            # the two story tests drive the real game in Chromium
+node test/fullgame.mjs           # lock-graph softlock check, then title → prologue → Sheriff's Office → end card
+node test/prologue.mjs           # the prologue scenes, Wes's cover fire, the hand-off into the building
+node test/audio-samples.mjs      # audio engine: sample loading, fallbacks, ROOM10A explosions, NEW GAME sting
 ```
 
-`test/feat.mjs` and `test/feat2.mjs` cover this round of changes: Claire's rig, zombie
-speeds, feeding, corpse persistence and revival, grabs/bites/escape, the limp, the pulse
-meter scaling, the new voices, and the door transition.
-
-`test/systems.mjs` covers the starting kit, aim lock, damage, reload, licker blindness and
-alertness decay, the noise ladder, herb combining/healing, locked doors, medallion →
-`stairs_open`, typewriter saves, ink-ribbon spending, save/load round-trip, the vault
-switch, ending gating, zap carryover, Scenario B inheritance, key substitution, boss
-persistence, barrel explosions, projectiles, the debug panel and death/retry.
-
-`test/autocam.mjs` is the generator that produced the shipped camera placements
-(writes `test/cams-tuning.json`).
+The old station-era scripts (features*.mjs, systems.mjs, survivor selection, zapping, etc.)
+were removed with the Leon/Claire campaign they tested.
 
 ### Confirming a kill, and the shove
 

@@ -34,7 +34,7 @@ function measureLowestPoint(root) {
   root.traverse((o) => { if (o.isMesh) o.updateMatrixWorld(true); });
   let minY = Infinity;
   root.traverse((o) => {
-    if (!o.isMesh || !o.geometry) return;
+    if (!o.isMesh || !o.geometry || o.userData.silhouette) return;
     if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
     const bb = o.geometry.boundingBox;
     if (!bb) return;
@@ -63,8 +63,9 @@ const RADIUS = 0.33;
 export class PlayerController {
   constructor(game) {
     this.game = game;
-    this.rig = makePlayer(game.scenario?.character || 'leon');
+    this.rig = makePlayer(game.scenario?.character || 'hale');
     this.mesh = this.rig.root;
+    this._buildSilhouette();
 
     this.x = 0; this.z = 0; this.yaw = 0;
     this.vx = 0; this.vz = 0;
@@ -1115,9 +1116,10 @@ export class PlayerController {
     const fresh = makePlayer(look);
     // copy the original colours back onto the live meshes, matching by index
     const freshMeshes = [];
-    fresh.root.traverse((o) => { if (o.isMesh && o.material?.color) freshMeshes.push(o); });
+    fresh.root.traverse((o) => { if (o.isMesh && o.material?.color && !o.userData.silhouette) freshMeshes.push(o); });
     const liveMeshes = [];
-    this.mesh.traverse((o) => { if (o.isMesh && o.material?.color) liveMeshes.push(o); });
+    // the occlusion silhouette rides on the same meshes; it is not part of the look
+    this.mesh.traverse((o) => { if (o.isMesh && o.material?.color && !o.userData.silhouette) liveMeshes.push(o); });
     const n = Math.min(freshMeshes.length, liveMeshes.length);
     for (let i = 0; i < n; i++) {
       liveMeshes[i].material.color.copy(freshMeshes[i].material.color);
@@ -1146,7 +1148,7 @@ export class PlayerController {
     const hairTones = new Set([0x74341a, 0x2a1d12, 0x241a14]);
 
     this.mesh.traverse((o) => {
-      if (!o.isMesh || !o.material) return;
+      if (!o.isMesh || !o.material || o.userData.silhouette) return;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
         if (!m.color) continue;
@@ -1232,6 +1234,57 @@ export class PlayerController {
   }
 
   /* ------------------------------------------------------------ */
+  /**
+   * Where a wall or a cabinet hides Nora, draw her as a chequered silhouette,
+   * with a chevron at her feet showing which way she faces. Fixed cameras put
+   * the character behind scenery a lot, and with tank controls you cannot
+   * steer what you cannot see.
+   *
+   * How it stays off the parts of her you CAN see: everything here is opaque
+   * and ordered. The room draws first (renderOrder 0), then the silhouette
+   * (1) with depthFunc GreaterDepth, so it only lands where scenery already in
+   * the depth buffer is in front of her; then her real body (2) draws over
+   * every visible pixel. Her own arms never tint her chest, because her body
+   * is not in the depth buffer yet when the silhouette is drawn. The chequer
+   * (every other pixel discarded) reads as see-through at PS1 resolution.
+   */
+  _buildSilhouette() {
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x8fd6ff, depthWrite: false, depthFunc: THREE.GreaterDepth, fog: false, side: THREE.DoubleSide,
+    });
+    mat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {',
+        'void main() {\n  if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 1.0) discard;');
+    };
+    this.game.renderer?._patch?.(mat);          // same vertex snap as the body it traces
+    mat.customProgramCacheKey = () => 'ps1snap-silhouette';
+    this._silMat = mat;
+
+    const meshes = [];
+    this.rig.root.traverse((o) => { if (o.isMesh) meshes.push(o); });
+    for (const m of meshes) {
+      m.renderOrder = 2;
+      const sil = new THREE.Mesh(m.geometry, mat);
+      sil.renderOrder = 1;
+      sil.userData.silhouette = true;
+      m.add(sil);
+    }
+
+    // the facing chevron, flat on the floor just ahead of her feet
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([
+      0, 0, 0.42, -0.26, 0, 0.0, 0, 0, 0.14,
+      0, 0, 0.42, 0, 0, 0.14, 0.26, 0, 0.0,
+    ], 3));
+    geo.computeVertexNormals();
+    const chevron = new THREE.Mesh(geo, mat);
+    chevron.position.set(0, 0.06, 0.38);
+    chevron.renderOrder = 1;
+    chevron.userData.silhouette = true;
+    this.rig.root.add(chevron);
+    this._silChevron = chevron;
+  }
+
   applyTransform() {
     this.mesh.position.set(this.x, 0, this.z);
     this.mesh.rotation.y = this.yaw;

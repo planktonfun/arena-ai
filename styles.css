@@ -582,3 +582,17 @@ body{user-select:none;}
   border:1px solid #3a463c;cursor:pointer;}
 #kpKeys button:hover,#kpKeys button:focus-visible{background:#26302a;outline:1px solid #9ae0a0;}
 #kpHint{margin-top:10px;font-size:9px;letter-spacing:.14em;color:#6f6a5e;}
+
+/* ---------- walkthrough panel (title menu + pause menu) ---------- */
+#modal.walkthrough .modal-box{width:min(760px,94vw);max-width:760px;max-height:88vh;display:flex;flex-direction:column;}
+#modal.walkthrough #modalBody{overflow-y:auto;flex:1 1 auto;min-height:0;padding-right:10px;font-size:12px;line-height:1.65;
+  scrollbar-width:thin;scrollbar-color:rgba(216,208,189,.35) transparent;overscroll-behavior:contain;}
+#modal.walkthrough #modalActions{margin-top:12px;}
+.wt h3{margin:16px 0 6px;font-size:11px;letter-spacing:.3em;color:var(--amber);font-weight:500;text-transform:uppercase;}
+.wt ol,.wt ul{margin:0 0 4px;padding-left:22px;}
+.wt li{margin:4px 0;}
+.wt b{color:#e8dfc6;font-weight:600;}
+.wt-next{margin:0 0 10px;padding:10px 12px;border:1px solid rgba(214,170,84,.5);background:rgba(70,46,12,.32);color:#efe4c4;}
+.wt-next b{color:var(--amber);letter-spacing:.2em;font-size:10px;}
+.wt-codes{margin:0 0 4px;color:#bdb49c;letter-spacing:.08em;}
+.wt-codes b{color:#ffd27a;font-size:13px;letter-spacing:.18em;}
