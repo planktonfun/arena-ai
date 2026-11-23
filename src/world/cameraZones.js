@@ -771,7 +771,7 @@ export const ROOMS = {
     items: [
       { kind: 'shotgun_shells', x: 3.4, z: 5.0 },
       { kind: 'green_herb', x: -3.2, z: 0.0 },
-      { kind: 'me_keycard', x: -6.2, z: -7.4, y: 0.95 },
+      { kind: 'me_keycard', x: -6.2, z: -7.4 },
       { kind: 'file_cellnote', x: -5.2, z: -8.4 },
     ],
     enemies: [

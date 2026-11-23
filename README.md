@@ -25,6 +25,22 @@ Open `http://localhost:5174` and choose **NEW GAME**.
 | `/?auto=1&room=parking` | jump into one room of the Sheriff's Office |
 | `&debug=1` | open the sandbox panel |
 
+### On Astrocade (portrait, touch)
+
+`tools/astrocade/` packages the game as an Astrocade multi-file game: a 720×1280 portrait
+frame with the game screen on top and an on-screen controller below. Saves go to the
+player's account and the clear time goes on a "fastest escape" leaderboard. The phone
+vibrates on shots, hits and pickups. The Astrocade build ships no files from `assets/`:
+the title art and its few sounds are original assets on the Astrocade CDN
+(`tools/astrocade/asset_map.json`); everything else uses the synthesized sounds.
+
+```bash
+node tools/astrocade/build.mjs                       # → dist/astrocade (the files Astrocade gets)
+ESBUILD=<path>/node_modules/esbuild node tools/astrocade/harness.mjs
+node test/astrocade.mjs                              # touch controls in a sandboxed 720×1280 iframe
+node test/fullgame.mjs --astro                       # the whole story in that iframe
+```
+
 ---
 
 ## The story, in order
@@ -335,6 +351,7 @@ node server.js 5174 &            # the two story tests drive the real game in Ch
 node test/fullgame.mjs           # lock-graph softlock check, then title → prologue → Sheriff's Office → end card
 node test/prologue.mjs           # the prologue scenes, Wes's cover fire, the hand-off into the building
 node test/audio-samples.mjs      # audio engine: sample loading, fallbacks, ROOM10A explosions, NEW GAME sting
+node test/astrocade.mjs          # the Astrocade build by touch (build + harness first, see above)
 ```
 
 The old station-era scripts (features*.mjs, systems.mjs, survivor selection, zapping, etc.)

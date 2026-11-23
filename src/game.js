@@ -23,6 +23,7 @@ import { clamp, dist2 } from './core/utils.js';
 import { Cinematic } from './systems/cinematic.js';
 import { Prologue } from './systems/prologue.js';
 import { Chapter } from './systems/chapter.js';
+import { haptic, platform } from './platform.js';
 
 // the wounded desk sergeant who briefs you and then turns (internal key kept stable)
 const MORGAN_KEY = 'checkpoint:sgt_pruitt';
@@ -995,6 +996,7 @@ export class Game {
     if (left > 0) { this.audio.uiError(); this.toast('Inventory full.'); return false; }
     this.chapter?.onItem?.(kind);
     this.audio.pickup();
+    haptic('tap');
     const def = itemDef(kind);
     this.toast('+ ' + (def?.name || kind) + (qty > 1 ? ` x${qty}` : ''));
     this.stats.itemsFound += qty;
@@ -2133,6 +2135,7 @@ export class Game {
           this.inventory.add(pk.kind, 1);
           this.chapter?.onItem?.(pk.kind);
           this.audio.pickup();
+          haptic('tap');
           this.toast('+ ' + (itemDef(pk.kind)?.name || pk.kind));
           this.stats.itemsFound++;
           if (pk.key) this.takenItems.add(pk.key);
@@ -2462,6 +2465,21 @@ export class Game {
     if (v === 'title') this.toTitle();
   }
 
+  /** the touch controller's "?" button: the walkthrough over a paused game */
+  async openWalkthrough() {
+    if (this.ui.modalOpen || this.inventoryUI.open || this.ui.keypadOpen) return;
+    if (!this.running) { this.ui.showWalkthrough(this); return; }
+    if (this.paused || this.transitioning || this.cine?.active) return;
+    this.paused = true;
+    this.audio.stopAmbience();
+    this.audio.stopRpdAmbience();
+    await this.ui.showWalkthrough(this);
+    this.paused = false;
+    const room = this.rooms[this.state.roomId];
+    this.audio.startAmbience(room?.ambience || 'hall');
+    this.audio.rpdAmbience(room?.ambience || 'hall');
+  }
+
   /* ---------------- debug helpers ---------------- */
   spawnOffset(dist = 3) {
     return { x: this.player.x + Math.sin(this.player.yaw) * dist, z: this.player.z + Math.cos(this.player.yaw) * dist };
@@ -2481,6 +2499,7 @@ export class Game {
     document.getElementById('title')?.addEventListener('click', async (e) => {
       const b = e.target.closest('button[data-act]');
       if (!b || b.disabled || this.ui._startingSurvivor) return;
+      if (platform.mode === 'edit') return;          // Astrocade's editor: the title is a still
       await this.audio.init();
       if (b.dataset.act === 'new') this.audio.newGameSting();
       else this.audio.uiSelect();

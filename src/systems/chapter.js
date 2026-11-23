@@ -18,6 +18,7 @@
 //   hatch_open      the flood hatch accepted 1937; the culvert is the exit
 // ============================================================
 import { Ally } from './ally.js';
+import { haptic, submitClearTime } from '../platform.js';
 
 const PI = Math.PI;
 
@@ -460,9 +461,13 @@ export class Chapter {
     });
     const s = g.stats;
     const mins = Math.floor(g.playTime / 60000), secs = Math.floor(g.playTime / 1000) % 60;
+    haptic('success');
+    // Astrocade: the clear time goes on the "fastest escape" board
+    const rank = await submitClearTime(Math.max(1, Math.round(g.playTime / 1000)));
     await g.ui.modal('THE END',
       `<p>Nora and Wes made the 5 A.M. train with Dr. Okafor's samples. The Guard sealed Hollow Creek at first light.</p>
-       <p style="color:#8d8779">TIME ${mins}:${String(secs).padStart(2, '0')} · KILLS ${s.kills} · SHOTS ${s.shotsFired} · SAVES ${s.savesUsed}</p>`,
+       <p style="color:#8d8779">TIME ${mins}:${String(secs).padStart(2, '0')} · KILLS ${s.kills} · SHOTS ${s.shotsFired} · SAVES ${s.savesUsed}</p>
+       ${rank ? `<p style="color:#e0a32a">FASTEST ESCAPES · YOU ARE #${rank}</p>` : ''}`,
       [{ label: 'TITLE', value: 'title' }]);
     this._busy = false;
     g.toTitle();

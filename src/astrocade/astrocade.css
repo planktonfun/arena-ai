@@ -1,0 +1,154 @@
+/* =========================================================
+   Hollow Creek on Astrocade — the portrait frame.
+   Loaded after styles.css. Everything is laid out in a 360×640 frame that
+   shell.js scales to the 720×1280 iframe, so the desktop skin's pixel sizes
+   read at phone size. Screen 0–225 · objective 225–262 · controller 262–640.
+   ========================================================= */
+html,body{width:100%;height:100%;margin:0;background:#000;overflow:hidden;}
+body.astro{touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+#frame{position:absolute;left:0;top:0;width:360px;height:640px;transform-origin:0 0;overflow:hidden;background:#050505;}
+.astro #boot{position:absolute;}
+.astro .boot-inner{width:300px;}
+.astro .ps-logo{font-size:16px;}
+.astro .ps-logo span{font-size:26px;}
+
+.astro #game-root{position:absolute;inset:0;display:block;}
+.astro #screen{position:absolute;left:0;top:0;width:360px;height:225px;}
+.astro #hud,.astro #cine,.astro #doorScene,.astro #hurtFlash,.astro #fade{inset:auto;left:0;top:0;width:360px;height:225px;}
+
+/* ---------- HUD, sized for a small screen ---------- */
+.astro .hud-tl{left:8px;top:6px;}
+.astro #condition{font-size:10px;letter-spacing:.22em;}
+.astro #pulseWrap,.astro #pulse{width:104px;}
+.astro #pulse{height:20px;}
+.astro #pulseMeta{top:-15px;font-size:7px;}
+.astro #pulseBpm{font-size:8px;}
+.astro #zoneName{margin-top:4px;font-size:7px;letter-spacing:.22em;}
+.astro #routeHud{margin-top:2px;font-size:7px;letter-spacing:.16em;}
+.astro .hud-tr{right:8px;top:6px;}
+.astro #weaponHud{font-size:8px;letter-spacing:.12em;}
+.astro #weaponHud #ammoHud{font-size:15px;}
+.astro .hud-bl{left:8px;bottom:6px;}
+.astro #timerHud{font-size:14px;}
+.astro #promptHud{bottom:16%;font-size:10px;letter-spacing:.12em;padding:4px 10px;white-space:nowrap;}
+.astro #subtitle{bottom:4%;max-width:94%;font-size:10px;line-height:1.35;}
+
+/* the objective line, under the screen */
+#strip{position:absolute;left:0;top:225px;width:360px;height:37px;z-index:21;display:flex;align-items:center;justify-content:center;
+  padding:0 12px;border-top:1px solid rgba(216,208,189,.12);border-bottom:1px solid rgba(216,208,189,.08);
+  background:linear-gradient(180deg,#0b0c0e,#070809);}
+#strip #objective{margin:0;max-width:none;font-size:9.5px;line-height:1.35;letter-spacing:.06em;color:#c9bd98;text-align:center;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+#game-root:has(#hud.hidden) #strip #objective{visibility:hidden;}
+
+/* ---------- the controller ---------- */
+#pad{position:absolute;left:0;top:262px;width:360px;height:378px;z-index:28;touch-action:none;
+  background:radial-gradient(ellipse at 50% 0%,rgba(60,20,16,.35),transparent 70%),linear-gradient(180deg,#0a0b0d,#050506);}
+.astro-edit #pad{display:none;}
+#pad button{font-family:var(--mono);color:#d8d0bd;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;}
+#pad button i{display:block;font-style:normal;font-size:7px;letter-spacing:.14em;color:#6f6a5e;margin-top:3px;}
+.astro-touch #pad button i{display:none;}
+.tp-top{position:absolute;left:10px;right:10px;top:10px;height:50px;display:flex;gap:10px;}
+.tp-small{flex:0 0 84px;height:50px;border:1px solid rgba(216,208,189,.22);border-radius:8px;background:rgba(22,24,28,.9);
+  font-size:11px;letter-spacing:.2em;padding:0;}
+.tp-small.tp-help{flex:0 0 50px;margin-right:auto;font-size:18px;letter-spacing:0;color:#e0a32a;border-color:rgba(224,163,42,.45);}
+.tp-small:active{background:var(--blood);border-color:var(--blood-lt);}
+
+.tp-dpad{position:absolute;left:14px;top:128px;width:176px;height:176px;border-radius:50%;
+  background:radial-gradient(circle,#1b1d21 0 34%,#121317 35% 100%);
+  border:1px solid rgba(216,208,189,.16);box-shadow:inset 0 0 22px rgba(0,0,0,.8),0 6px 18px rgba(0,0,0,.6);touch-action:none;}
+.tp-arrow{position:absolute;width:0;height:0;border:16px solid transparent;opacity:.75;transition:opacity .08s;}
+.tp-arrow.up{left:72px;top:10px;border-bottom:24px solid #b9b2a1;border-top:0;}
+.tp-arrow.down{left:72px;bottom:10px;border-top:24px solid #b9b2a1;border-bottom:0;}
+.tp-arrow.left{top:72px;left:10px;border-right:24px solid #b9b2a1;border-left:0;}
+.tp-arrow.right{top:72px;right:10px;border-left:24px solid #b9b2a1;border-right:0;}
+.tp-arrow.on{opacity:1;filter:drop-shadow(0 0 6px rgba(224,163,42,.9));}
+.tp-arrow.up.on{border-bottom-color:#e0a32a;}
+.tp-arrow.down.on{border-top-color:#e0a32a;}
+.tp-arrow.left.on{border-right-color:#e0a32a;}
+.tp-arrow.right.on{border-left-color:#e0a32a;}
+.tp-hub{position:absolute;left:66px;top:66px;width:44px;height:44px;border-radius:50%;background:#0c0d10;border:1px solid rgba(216,208,189,.14);}
+
+.tp-actions{position:absolute;right:10px;top:84px;width:158px;display:grid;grid-template-columns:repeat(2,74px);grid-auto-rows:72px;gap:10px;}
+.tp-btn{border:1px solid rgba(216,208,189,.24);border-radius:12px;background:linear-gradient(180deg,#1d1f24,#121317);
+  font-size:12px;letter-spacing:.16em;padding:0;box-shadow:0 4px 10px rgba(0,0,0,.55);}
+.tp-btn[data-id="fire"]{background:linear-gradient(180deg,#5c1210,#360808);border-color:rgba(210,49,44,.6);color:#ffe3d6;}
+.tp-btn[data-id="use"]{border-color:rgba(125,250,176,.4);color:#c8f5d8;}
+.tp-btn.on{background:var(--blood);border-color:var(--blood-lt);color:#fff;transform:translateY(1px);}
+.tp-btn.tp-latch.on{background:linear-gradient(180deg,#7a5410,#4a3206);border-color:#e0a32a;color:#fff2c9;box-shadow:0 0 14px rgba(224,163,42,.45);}
+
+/* ---------- title ---------- */
+.astro #title{justify-content:flex-start;}
+.astro #title .title-lockup{width:340px;margin-top:92px;}
+.astro #title .title-kicker{font-size:7px;letter-spacing:.32em;}
+.astro #title h1{font-size:56px;margin-top:10px;}
+.astro #title .title-edition{font-size:15px;padding-right:6px;margin-top:10px;}
+.astro #title .title-menu{width:300px;margin-top:150px;gap:2px;}
+.astro #title .title-menu button,.astro #title .title-menu button.wipe{min-height:44px;font-size:17px;padding:6px 8px;}
+.astro #title .title-menu button.wipe{font-size:11px;min-height:36px;margin-top:6px;}
+.astro #title .title-foot{display:none;}
+.astro #title .title-zap{bottom:14px;font-size:7px;letter-spacing:.3em;}
+.astro-edit #title .title-menu{pointer-events:none;opacity:.6;}
+
+/* ---------- dialogue: under the screen, over the controller ---------- */
+.astro #dialogue{left:0;right:0;top:225px;bottom:auto;transform:none;width:auto;min-height:96px;padding:9px 14px 6px;cursor:pointer;
+  background:rgba(4,4,5,.95);border-top:1px solid rgba(216,208,189,.16);border-bottom:1px solid rgba(216,208,189,.16);}
+.astro #dialogueSpeaker{font-size:12px;margin-bottom:3px;}
+.astro #dialogueText{font-size:13.5px;letter-spacing:.02em;line-height:1.35;min-height:2.7em;}
+.astro #dialogueNext{font-size:9px;padding:8px 4px 4px;}
+
+/* ---------- cutscenes ---------- */
+.astro #cineCardTitle{font-size:18px;letter-spacing:.24em;}
+.astro #cineCardSub{font-size:8px;}
+.astro #cineLine{bottom:13%;width:92%;font-size:10.5px;line-height:1.35;}
+.astro #cineWho{font-size:8px;}
+.astro #cineSkip{pointer-events:auto;right:6px;bottom:4px;font-size:9px;padding:5px 8px;color:#bdb49c;
+  border:1px solid rgba(216,208,189,.25);background:rgba(0,0,0,.55);cursor:pointer;}
+
+/* ---------- menus ---------- */
+.astro .modal-box{width:340px;max-width:340px;padding:16px;}
+.astro #modal .modal-box{max-width:340px;}
+.astro #modalBody{font-size:11px;line-height:1.65;}
+.astro #modalActions button{min-height:46px;font-size:10px;min-width:90px;}
+.astro #modal.walkthrough .modal-box{width:344px;max-width:344px;max-height:612px;}
+.astro #modal.walkthrough #modalBody{font-size:11px;line-height:1.55;padding-right:6px;}
+.astro .wt ol{padding-left:26px;}
+.astro .wt ul{padding-left:20px;}
+.astro #modal.death-card{padding-bottom:16px;}
+.astro #modal.death-card .modal-box{width:340px;}
+
+.astro #keypad{top:6px;transform:translateX(-50%);width:300px;padding:10px 14px 10px;}
+.astro #kpScreen{font-size:24px;padding:4px 0 2px;margin-bottom:8px;}
+.astro #kpKeys{gap:5px;}
+.astro #kpKeys button{min-height:42px;font-size:17px;padding:0;}
+.astro #kpClose{min-height:40px;font-size:11px;}
+.astro #kpHint{margin-top:6px;}
+
+.astro #typeCard{left:10px;right:10px;width:auto;top:232px;bottom:auto;padding:12px 14px 10px;}
+.astro .tc-body{font-size:10px;}
+.astro .tc-slots button{min-height:44px;font-size:11px;align-items:center;}
+
+.astro #toast{top:186px;bottom:auto;max-width:340px;font-size:10px;}
+.astro #grabPrompt{top:96px;bottom:auto;width:300px;}
+.astro .door-label{bottom:16px;font-size:9px;}
+
+/* the bag: over the controller, the room still visible above it */
+.astro .side-panel{inset:auto !important;left:0 !important;top:225px !important;width:360px;height:415px;padding:12px 12px 14px;
+  border-left:none;border-top:1px solid rgba(216,208,189,.22);background:rgba(4,5,7,.97);box-shadow:0 -18px 40px rgba(0,0,0,.7);
+  animation:none;}
+.astro .side-panel::after{display:none;}
+/* five columns, as the keyboard navigation counts them; the inline 72px style is too wide here */
+.astro .side-panel .inv-grid{grid-template-columns:repeat(5,56px) !important;grid-auto-rows:56px;gap:5px;}
+.astro .side-panel .inv-main{margin-top:10px;gap:10px;}
+.astro .side-panel .inv-side{padding-top:8px;}
+.astro .side-panel #itemPreview{height:40px;font-size:28px;}
+.astro .side-panel #itemDesc{min-height:40px;font-size:10px;line-height:1.5;}
+.astro .inv-actions button{min-height:44px;font-size:10px;padding:0 12px;}
+.astro .panel-close{min-height:40px;}
+.astro .side-panel .inv-foot{display:none;}
+.astro .slot .lb{font-size:7px;}
+/* the item box takes the whole frame: two grids */
+.astro #itembox.side-panel{top:0 !important;height:640px;}
+.astro #itembox .box-cols{flex-direction:column;gap:10px;}
+.astro #itembox .inv-grid.compact{grid-template-columns:repeat(5,56px) !important;grid-auto-rows:56px;gap:5px;}
+.astro #boxStorage{max-height:300px;overflow-y:auto;}

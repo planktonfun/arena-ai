@@ -2,6 +2,8 @@
 // audio.js — sampled UI sounds plus procedural SFX, ambience and stings.
 // ============================================================
 
+import { haptic } from '../platform.js';
+
 // Only explicitly named assets are mapped; numbered files need identification.
 const SAMPLE_FILES = {
   uiMove: 'CURSOR (2).mp3', uiSelect: 'DECIDE.mp3', uiBack: 'Cancel (2).mp3',
@@ -25,6 +27,19 @@ const SAMPLE_FILES = {
   ambientIndoor: 'sounds/Background Music/indoors.mp3',
   ambientHall: 'sounds/Background Music/indoors2.mp3',
 };
+
+/* Where a sample's bytes come from. Locally: the sound folder next to the
+   page. The Astrocade build ships no third-party audio, so it installs its own
+   resolver that maps a few names to the platform CDN and answers null for the
+   rest, which then fall back to the synthesized sounds. */
+let resolveSample = (name) => {
+  const file = SAMPLE_FILES[name];
+  return file ? 'assets/Resident Evil 2 SFX/' + file.split('/').map(encodeURIComponent).join('/') : null;
+};
+export function setSampleResolver(fn) { resolveSample = fn; }
+/** per-sample loudness trims, for swapped-in recordings mastered louder or softer */
+const SAMPLE_GAIN = {};
+export function setSampleGains(g) { Object.assign(SAMPLE_GAIN, g); }
 
 /** character id -> recorded hurt/death clip set (see SAMPLE_FILES) */
 const VOICE_SETS = { leon: 'leo', claire: 'claire', hale: 'claire', calloway: 'leo' };
@@ -97,7 +112,8 @@ export class AudioEngine {
   preload() {
     if (this._preloadPromise) return this._preloadPromise;
     this._preloadPromise = Promise.all(Object.entries(SAMPLE_FILES).map(async ([name, file]) => {
-      const url = 'assets/Resident Evil 2 SFX/' + file.split('/').map(encodeURIComponent).join('/');
+      const url = resolveSample(name);
+      if (!url) return;
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 10000);
       try {
@@ -120,8 +136,8 @@ export class AudioEngine {
     if (this.samples.has(name)) return this.samples.get(name);
     if (this._sampleLoads.has(name)) return this._sampleLoads.get(name);
     const file = SAMPLE_FILES[name];
-    if (!file) return null;
-    const url = 'assets/Resident Evil 2 SFX/' + file.split('/').map(encodeURIComponent).join('/');
+    const url = file ? resolveSample(name) : null;
+    if (!url) return null;
     const promise = (async () => {
       try {
         if (this._preloadPromise) await this._preloadPromise;
@@ -183,7 +199,7 @@ export class AudioEngine {
     const volume = this.ctx.createGain();
     source.buffer = buffer;
     source.loop = true;
-    volume.gain.value = 0.7;
+    volume.gain.value = 0.7 * (SAMPLE_GAIN.titleMusic ?? 1);
     source.connect(volume).connect(this.bus.music);
     source.start();
     this._titleMusic = { source, volume };
@@ -224,7 +240,7 @@ export class AudioEngine {
     const volume = this.ctx.createGain();
     const panner = this.ctx.createStereoPanner();
     source.buffer = buffer;
-    volume.gain.value = gain;
+    volume.gain.value = gain * (SAMPLE_GAIN[name] ?? 1);
     panner.pan.value = Math.max(-1, Math.min(1, pan));
     source.connect(volume).connect(panner).connect(this.bus[bus] || this.bus.sfx);
     source.start();
@@ -465,6 +481,7 @@ export class AudioEngine {
   hitWall(pan = 0) { if (!this.ready) return; this._burst({ dur: 0.07, freq: 3000, q: 3, gain: 0.18, pan }); }
 
   explosion(pan = 0) {
+    haptic('thud');                 // every blast in the game comes through here
     if (!this.ready || this._playSample('explosion', { bus: 'sfx', pan })) return;
     this._burst({ dur: 1.1, freq: 480, q: 0.5, gain: 0.95, pan, type: 'lowpass', rate: 0.6 });
     this._burst({ dur: 0.9, freq: 160, q: 0.7, gain: 0.8, pan, type: 'lowpass', rate: 0.4 });

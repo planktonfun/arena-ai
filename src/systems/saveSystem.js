@@ -25,15 +25,18 @@ export const DIFFICULTIES = {
 // The app preview runs inside <iframe sandbox="allow-scripts">, where touching
 // localStorage throws a SecurityError. Everything funnels through these guards so
 // a blocked store degrades to "no saves" instead of killing the boot/start path.
-function lsGet(key) {
-  try { return localStorage.getItem(key); } catch (_) { return null; }
-}
-function lsSet(key, value) {
-  try { localStorage.setItem(key, value); return true; } catch (_) { return false; }
-}
-function lsDel(key) {
-  try { localStorage.removeItem(key); return true; } catch (_) { return false; }
-}
+const browserStore = {
+  get(key) { try { return localStorage.getItem(key); } catch (_) { return null; } },
+  set(key, value) { try { localStorage.setItem(key, value); return true; } catch (_) { return false; } },
+  del(key) { try { localStorage.removeItem(key); return true; } catch (_) { return false; } },
+};
+/* The Astrocade build has no localStorage at all; it swaps in a store kept in
+   memory and mirrored to the player's cloud save (src/astrocade/storage.js). */
+let store = browserStore;
+export function setSaveStore(s) { store = s || browserStore; }
+function lsGet(key) { return store.get(key); }
+function lsSet(key, value) { return store.set(key, value); }
+function lsDel(key) { return store.del(key); }
 
 export class SaveSystem {
   constructor(game) { this.game = game; }

@@ -582,6 +582,9 @@ body{user-select:none;}
   border:1px solid #3a463c;cursor:pointer;}
 #kpKeys button:hover,#kpKeys button:focus-visible{background:#26302a;outline:1px solid #9ae0a0;}
 #kpHint{margin-top:10px;font-size:9px;letter-spacing:.14em;color:#6f6a5e;}
+#kpClose{display:block;width:100%;margin-top:8px;padding:7px 0;font:10px var(--mono);letter-spacing:.2em;color:#a9a291;
+  background:transparent;border:1px solid #3a463c;cursor:pointer;}
+#kpClose:hover,#kpClose:focus-visible{color:#fff;border-color:#9ae0a0;}
 
 /* ---------- walkthrough panel (title menu + pause menu) ---------- */
 #modal.walkthrough .modal-box{width:min(760px,94vw);max-width:760px;max-height:88vh;display:flex;flex-direction:column;}

@@ -27,7 +27,7 @@ export class UI {
       pulseTraceGhost: $('pulseTraceGhost'),
       pulseBpm: $('pulseBpm'),
       typeCard: $('typeCard'), tcBody: $('tcBody'), tcSlots: $('tcSlots'), tcRibbons: $('tcRibbons'),
-      keypad: $('keypad'), kpTitle: $('kpTitle'), kpScreen: $('kpScreen'), kpKeys: $('kpKeys'),
+      keypad: $('keypad'), kpTitle: $('kpTitle'), kpScreen: $('kpScreen'), kpKeys: $('kpKeys'), kpClose: $('kpClose'),
     };
     this.keypadOpen = false;
     this.typeCardOpen = false;
@@ -196,7 +196,8 @@ export class UI {
   setPrompt(text) {
     if (text === this._promptText) return;
     this._promptText = text;
-    if (text) { this.el.prompt.textContent = text; this.el.prompt.classList.add('on'); }
+    // promptFilter: the touch build says [USE] where the keyboard says [E]
+    if (text) { this.el.prompt.textContent = this.promptFilter ? this.promptFilter(text) : text; this.el.prompt.classList.add('on'); }
     else this.el.prompt.classList.remove('on');
   }
 
@@ -325,13 +326,13 @@ export class UI {
     const text = this._dialoguePages[this._dialogueIndex];
     this._dialogueChars = 0;
     this.el.dialogueText.textContent = '';
-    this.el.dialogueNext.textContent = 'E / ENTER · REVEAL ▾';
+    this.el.dialogueNext.textContent = `${this.advanceHint || 'E / ENTER'} · REVEAL ▾`;
     this._dialogueTimer = setInterval(() => {
       this._dialogueChars = Math.min(text.length, this._dialogueChars + 1);
       this.el.dialogueText.textContent = text.slice(0, this._dialogueChars);
       if (this._dialogueChars >= text.length) {
         clearInterval(this._dialogueTimer);
-        this.el.dialogueNext.textContent = 'E / ENTER · CONTINUE ▾';
+        this.el.dialogueNext.textContent = `${this.advanceHint || 'E / ENTER'} · CONTINUE ▾`;
       }
     }, 25);
   }
@@ -343,7 +344,7 @@ export class UI {
       clearInterval(this._dialogueTimer);
       this._dialogueChars = page.length;
       this.el.dialogueText.textContent = page;
-      this.el.dialogueNext.textContent = 'E / ENTER · CONTINUE ▾';
+      this.el.dialogueNext.textContent = `${this.advanceHint || 'E / ENTER'} · CONTINUE ▾`;
     } else if (this._dialogueIndex + 1 < this._dialoguePages.length) {
       this._dialogueIndex++;
       this._showDialoguePage();
@@ -504,6 +505,7 @@ export class UI {
       b.onclick = () => press(k);
       el.kpKeys.appendChild(b);
     }
+    if (el.kpClose) el.kpClose.onclick = () => finish(null, false);
     show();
     el.keypad.classList.remove('hidden');
     this.keypadOpen = true;

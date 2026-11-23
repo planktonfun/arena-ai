@@ -7,6 +7,7 @@ import { makePlayer } from './models.js';
 import { clamp, angleDamp, wrapAngle, damp, dist2, angleDiff } from '../core/utils.js';
 import { createLimpGait, gaitAdvance, limpPose, applyPoseToPlayer } from '../core/limpGait.js';
 import { WEAPONS, itemDef, ammoPoolFor, AMMO_KIND } from '../systems/items.js';
+import { haptic } from '../platform.js';
 
 export const PlayerState = {
   IDLE: 'idle',
@@ -448,6 +449,7 @@ export class PlayerController {
     this.cancelKnifeSwing();
     this.grabbedBy = enemy;
     this.state = PlayerState.GRABBED;
+    haptic('warning');
     this.grabTimer = 0;
     this.grabMash = 0;
     this.biteTimer = 0.55;
@@ -707,6 +709,7 @@ export class PlayerController {
     }
 
     this.clip--;
+    game.stats.shotsFired++;
     // Ranged weapons fire at half their previous rate; melee is unchanged.
     this.fireCooldown = w.rate * 2;
     this.recoil = w.kick * 0.22;
@@ -715,6 +718,7 @@ export class PlayerController {
     game.camera.fovKick = w.kick * 1.2;
     game.camera.addShake(w.kick * 0.28);
     game.audio.gunshot(w.sound, 0);
+    haptic(w.id === 'handgun' ? { intensity: 0.5, sharpness: 0.9 } : { intensity: 0.95, sharpness: 0.55 });
     if (game.fx.shells && (w.id === 'handgun' || w.id === 'shotgun')) {
       const eject = new THREE.Vector3();
       this.rig.gun.getWorldPosition(eject);
@@ -1016,6 +1020,7 @@ export class PlayerController {
     }
     this.game.hurtFlash();
     this.game.audio.hitFlesh(0);
+    haptic(amount > 18 ? 'thud' : { intensity: 0.75, sharpness: 0.35 });
     // the character's voice: bigger hits get a bigger reaction
     if (!opts.silent) {
       const who = this.game.voiceWho;
@@ -1038,6 +1043,7 @@ export class PlayerController {
 
   die() {
     this.game.audio.ouch('death', this.game.voiceWho);
+    haptic('error');
     this.cancelKnifeSwing();
     this.state = PlayerState.DEAD;
     this.deadTimer = 0;

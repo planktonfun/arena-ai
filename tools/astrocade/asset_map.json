@@ -1,0 +1,57 @@
+{
+  "title_bg": {
+    "animation": null,
+    "aspect_ratio": [
+      1024,
+      1536
+    ],
+    "compression_suggestion": "original",
+    "description": "Original survival-horror key art in a tall portrait composition (9:16). A small American river town at night in the rain, seen from the middle of an empty two-lane street: wet asphalt reflecting a flickering cyan laundromat sign on the left, a squat brick county sheriff's office with one lit window at the end of the street, a raised steel drawbridge silhouetted against a dark green-black sky, low fog, a single burning car far down the road casting orange light, and three shambling human silhouettes in the fog. Mid-1990s low-poly game render look: coarse textures, slight dithering, muted greens, rust oranges and blood red accents. Keep the top third mostly dark sky (for a title logo) and the bottom quarter dark road (for menu text); the scene's focus sits in the middle. No text, no logos, no characters' faces.",
+    "duration_secs": null,
+    "loop": null,
+    "opus_url": null,
+    "prompt": "Original survival-horror key art in a tall portrait composition (9:16). A small American river town at night in the rain, seen from the middle of an empty two-lane street: wet asphalt reflecting a flickering cyan laundromat sign on the left, a squat brick county sheriff's office with one lit window at the end of the street, a raised steel drawbridge silhouetted against a dark green-black sky, low fog, a single burning car far down the road casting orange light, and three shambling human silhouettes in the fog. Mid-1990s low-poly game render look: coarse textures, slight dithering, muted greens, rust oranges and blood red accents. Keep the top third mostly dark sky (for a title logo) and the bottom quarter dark road (for menu text); the scene's focus sits in the middle. No text, no logos, no characters' faces.",
+    "subtype": "background",
+    "type": "image",
+    "url": "https://d2oir5eh8rty2e.cloudfront.net/assets/images/direct_asset_generation_01M8338ZKMC7HMKTT4DJKMGB6Q_e61aa033-49dd-40bc-a35e-147ee10afe5b_53f2a952-b4b3-4619-909d-f5764e2ae659.webp"
+  },
+  "sfx_explosion": {
+    "animation": null,
+    "aspect_ratio": null,
+    "compression_suggestion": "original",
+    "description": "A heavy fuel tank explosion close by: a sharp concussive blast, a deep rolling boom, then falling debris and glass rattling. Cinematic, gritty, no music.",
+    "duration_secs": 2.54,
+    "loop": false,
+    "opus_url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/effect/direct_asset_generation_01M833909K8X77H65SH8Y42SJV_cbe85a15-4008-4bc6-a7c4-9075d6bda689_741ed530-24e5-4333-b6aa-d4a71e2af76a.ogg",
+    "prompt": "A heavy fuel tank explosion close by: a sharp concussive blast, a deep rolling boom, then falling debris and glass rattling. Cinematic, gritty, no music.",
+    "subtype": "effect",
+    "type": "audio",
+    "url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/effect/direct_asset_generation_01M833909K8X77H65SH8Y42SJV_cbe85a15-4008-4bc6-a7c4-9075d6bda689_741ed530-24e5-4333-b6aa-d4a71e2af76a.mp3"
+  },
+  "sfx_new_game": {
+    "animation": null,
+    "aspect_ratio": null,
+    "compression_suggestion": "original",
+    "description": "A dark horror game start sting: one deep reverberant impact, a low dissonant brass and string swell, and a distant metallic door scrape fading into rain. Ominous, short, no melody, no voice.",
+    "duration_secs": 3.31,
+    "loop": false,
+    "opus_url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/effect/direct_asset_generation_01M83390YRGTCDDGM2MWSZYQ8N_cd0c6d6a-0ef2-4368-8cfa-5c53823af63d_8eaaa1cf-41d5-4a50-92c7-30b02047d40a.ogg",
+    "prompt": "A dark horror game start sting: one deep reverberant impact, a low dissonant brass and string swell, and a distant metallic door scrape fading into rain. Ominous, short, no melody, no voice.",
+    "subtype": "effect",
+    "type": "audio",
+    "url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/effect/direct_asset_generation_01M83390YRGTCDDGM2MWSZYQ8N_cd0c6d6a-0ef2-4368-8cfa-5c53823af63d_8eaaa1cf-41d5-4a50-92c7-30b02047d40a.mp3"
+  },
+  "music_title": {
+    "animation": null,
+    "aspect_ratio": null,
+    "compression_suggestion": "original",
+    "description": "Slow, ominous survival horror title theme in the style of 1990s console horror: sparse detuned piano notes, a low cello drone, soft rain and distant thunder, an occasional metallic creak. Melancholic and tense, quiet, no drums, seamless loop for a title menu.",
+    "duration_secs": 54.799104166666666,
+    "loop": true,
+    "opus_url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/music/direct_asset_generation_01M83391NCFV7PFG8Q91GCR8HQ_6ed966c0-6649-469a-ba55-7b95770fe949_9534edbd-a188-4bd8-975b-e389649d8409.ogg",
+    "prompt": "Slow, ominous survival horror title theme in the style of 1990s console horror: sparse detuned piano notes, a low cello drone, soft rain and distant thunder, an occasional metallic creak. Melancholic and tense, quiet, no drums, seamless loop for a title menu.",
+    "subtype": "music",
+    "type": "audio",
+    "url": "https://d2oir5eh8rty2e.cloudfront.net/assets/sounds/music/direct_asset_generation_01M83391NCFV7PFG8Q91GCR8HQ_6ed966c0-6649-469a-ba55-7b95770fe949_9534edbd-a188-4bd8-975b-e389649d8409.mp3"
+  }
+}

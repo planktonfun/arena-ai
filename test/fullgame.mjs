@@ -1,6 +1,8 @@
 // ============================================================
 // fullgame.mjs — proves Hollow Creek can be finished, start to end.
-//   node server.js 5174 &  node test/fullgame.mjs [shotDir]
+//   node server.js 5174 &  node test/fullgame.mjs [shotDir] [--astro]
+//   --astro: play the Astrocade build instead, inside the sandboxed 720×1280
+//   iframe of dist/astro-harness (see tools/astrocade/harness.mjs)
 //
 // 1. A static check over the room data: starting from the Front Desk
 //    with nothing, every locked door, key, puzzle and story beat can be
@@ -16,17 +18,20 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const shotDir = process.argv[2] || null;
+const ASTRO = process.argv.includes('--astro');
+const shotDir = process.argv.slice(2).find((a) => !a.startsWith('--')) || null;
 if (shotDir) fs.mkdirSync(shotDir, { recursive: true });
 const errors = [];
 const browser = await chromium.launch({ args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'] });
-const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
+const page = await browser.newPage({ viewport: ASTRO ? { width: 720, height: 1280 } : { width: 960, height: 600 } });
+page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`); });
+let target = page;   // where the game runs: the page, or the Astrocade build's sandboxed iframe
 page.on('pageerror', (e) => errors.push('PAGEERROR: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
 let shotN = 0;
 const shot = async (name) => { if (shotDir) await page.screenshot({ path: `${shotDir}/${String(++shotN).padStart(2, '0')}-${name}.png` }); };
-const ev = (fn, arg) => page.evaluate(fn, arg);
+const ev = (fn, arg) => target.evaluate(fn, arg);
 const waitFor = async (fn, label, ms = 30000, arg) => {
   const t0 = Date.now();
   while (Date.now() - t0 < ms) {
@@ -150,7 +155,18 @@ const typeCode = async (code) => {
   await waitFor(() => !window.game.ui.keypadOpen, 'keypad closes', 5000);
 };
 
-await page.goto('http://localhost:5174/', { waitUntil: 'load' });
+if (ASTRO) {
+  await page.goto('http://localhost:5174/dist/astro-harness/host.html', { waitUntil: 'load' });
+  for (let i = 0; i < 200 && target === page; i++) {
+    target = page.frames().find((f) => f.url().includes('/play/index.html')) || page;
+    await page.waitForTimeout(50);
+  }
+  await target.waitForFunction(() => window.game && !document.getElementById('boot'), null, { timeout: 30000 });
+  assert.equal(await ev(() => { try { localStorage.length; return 'open'; } catch (_) { return 'blocked'; } }), 'blocked', 'sandboxed like Astrocade');
+  step('Astrocade build in a sandboxed 720×1280 iframe');
+} else {
+  await page.goto('http://localhost:5174/', { waitUntil: 'load' });
+}
 await page.waitForTimeout(1800);
 
 /* ============================================================
@@ -210,7 +226,7 @@ assert.equal(reach.beats.length, 7, 'every story beat fires');
 /* ============================================================
    2. PLAYTHROUGH: NEW GAME → the end
    ============================================================ */
-await page.click('#title button[data-act="new"]');
+await target.click('#title button[data-act="new"]');   // also gives the game frame keyboard focus
 await skipUntil(() => window.game.prologue.stage === 'street', 'prologue street');
 await ev(() => { window.game.godmode = true; });
 step('prologue: Route 9');
@@ -403,6 +419,16 @@ assert.equal(endText, 'THE END');
 await ev(() => window.game.ui.closeModal('title'));
 await waitFor(() => window.game.ui.titleOpen, 'back at the title');
 step('THE END → title');
+if (ASTRO) {
+  const lib = await ev(() => ({
+    score: window.__libCalls.filter((c) => c[0] === 'score').map((c) => c[1]),
+    saves: window.__libCalls.filter((c) => c[0] === 'save').length,
+    haptics: window.__libCalls.filter((c) => c[0] === 'haptic').length,
+  }));
+  assert.equal(lib.score.length, 1, 'clear time posted to the leaderboard once');
+  assert.ok(lib.haptics > 0, 'haptics played');
+  step(`Astrocade: clear time ${lib.score[0]} s posted, ${lib.haptics} haptic moments`);
+}
 
 console.log('ERRORS', errors.length ? errors : 'none');
 assert.equal(errors.length, 0);
